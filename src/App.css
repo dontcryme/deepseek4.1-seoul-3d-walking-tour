@@ -1,0 +1,447 @@
+.app-root {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  user-select: none;
+}
+
+.app-root canvas {
+  display: block;
+}
+
+/* ---------- START OVERLAY ---------- */
+.start-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, rgba(129, 191, 188, 0.35), rgba(44, 62, 60, 0.82));
+  backdrop-filter: blur(2px);
+  z-index: 50;
+}
+
+.start-card {
+  text-align: center;
+  color: #f4f6ef;
+  padding: 40px 52px;
+  background: rgba(30, 44, 42, 0.55);
+  border: 2px solid rgba(244, 246, 239, 0.25);
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  max-width: 520px;
+}
+
+.start-kicker {
+  letter-spacing: 0.25em;
+  font-size: 12px;
+  text-transform: uppercase;
+  opacity: 0.75;
+  margin-bottom: 10px;
+}
+
+.start-title {
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 0 0 12px;
+  color: #eaf3e6;
+}
+
+.start-sub {
+  font-size: 15px;
+  line-height: 1.7;
+  opacity: 0.9;
+  margin: 0 0 26px;
+}
+
+.start-btn {
+  font-size: 18px;
+  font-weight: 700;
+  color: #22332f;
+  background: #81bfbc;
+  border: none;
+  padding: 14px 42px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+.start-btn:hover {
+  transform: translateY(-2px);
+  background: #93cecb;
+}
+
+.start-controls {
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+  margin-top: 26px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.start-controls b {
+  color: #eaf3e6;
+}
+
+/* ---------- HUD ---------- */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #22332f;
+}
+
+/* objective */
+.objective {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  background: rgba(244, 246, 239, 0.9);
+  border-radius: 14px;
+  padding: 14px 18px;
+  width: 250px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.objective-title {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #4b6b66;
+  margin-bottom: 8px;
+}
+
+.objective-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.objective-label {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.objective-hint {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-top: 6px;
+}
+
+.objective-count {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #c85c4a;
+  font-weight: 700;
+}
+
+/* arrow */
+.arrow-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.arrow {
+  font-size: 20px;
+  color: #e0a63c;
+  transition: transform 0.08s linear;
+}
+
+.arrow-dist {
+  color: #4b6b66;
+  font-weight: 600;
+}
+
+/* customization panel — stacked BELOW the weather panel (top:18 + ~92px weather
+   panel height + 12px gap). Same top:18px anchor as .weather-panel caused an
+   overlap where the weather panel (z-index:10) covered the panel title. */
+.panel {
+  position: absolute;
+  top: 122px;
+  right: 18px;
+  background: rgba(244, 246, 239, 0.9);
+  border-radius: 14px;
+  padding: 14px 16px;
+  width: 240px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+}
+
+.panel-title {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #4b6b66;
+  margin-bottom: 10px;
+}
+
+.color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.color-label {
+  font-size: 13px;
+  color: #44514c;
+  width: 44px;
+}
+
+.swatches {
+  display: flex;
+  gap: 5px;
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.swatch:hover {
+  transform: scale(1.15);
+}
+
+.swatch.selected {
+  border-color: #22332f;
+  box-shadow: 0 0 0 2px #81bfbc;
+}
+
+.shape-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.shape-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.shape-btn {
+  padding: 5px 12px;
+  border-radius: 12px;
+  border: 2px solid #cfdcd8;
+  background: #fff;
+  color: #44514c;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.shape-btn:hover {
+  transform: scale(1.04);
+}
+
+.shape-btn.selected {
+  border-color: #22332f;
+  background: #81bfbc;
+  color: #fff;
+}
+
+/* bottom hint */
+.hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(30, 44, 42, 0.6);
+  color: #eaf3e6;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- speech bubble ---------- */
+.speech-bubble {
+  position: relative;
+  background: #fdfaf1;
+  color: #3a4540;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  border: 2px solid #33403c;
+}
+
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 8px 8px 0 8px;
+  border-style: solid;
+  border-color: #33403c transparent transparent transparent;
+}
+
+.speech-name {
+  display: block;
+  font-size: 11px;
+  color: #c85c4a;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+/* ---------- soft vignette overlay ---------- */
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(38, 50, 45, 0.34) 100%);
+  z-index: 5;
+}
+
+/* ---------- mini-map (bottom navigation) ---------- */
+.minimap {
+  position: absolute;
+  bottom: 18px;
+  right: 18px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  border: 2px solid rgba(244, 246, 239, 0.7);
+  background: #1f2a24;
+  pointer-events: none;
+  z-index: 6;
+}
+
+@media (max-width: 720px) {
+  .minimap {
+    width: 160px;
+    height: 160px;
+    bottom: 12px;
+    right: 12px;
+  }
+}
+
+/* ---------- initial loading progress bar ---------- */
+.loading-bar {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, 72vw);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: loading-in 0.3s ease;
+}
+
+@keyframes loading-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.loading-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(244, 246, 239, 0.28);
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.loading-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #81bfbc, #a7ded9);
+  transition: width 0.25s ease;
+}
+
+.loading-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #eaf3e6;
+  background: rgba(30, 44, 42, 0.6);
+  padding: 6px 16px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+}
+
+.loading-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(234, 243, 230, 0.35);
+  border-top-color: #a7ded9;
+  animation: loading-spin 0.9s linear infinite;
+}
+
+@keyframes loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- weather panel (top-right) ---- */
+.weather-panel {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 10;
+  background: rgba(244, 246, 239, 0.92);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+}
+.weather-title {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: #4b6b66;
+  margin-bottom: 8px;
+}
+.weather-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.weather-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 46px;
+  padding: 6px 4px;
+  border: 2px solid rgba(75, 107, 102, 0.18);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.weather-btn:hover { transform: translateY(-2px); }
+.weather-btn.selected {
+  border-color: #4b6b66;
+  background: #e8f1ec;
+}
+.weather-emoji { font-size: 18px; line-height: 1; }
+.weather-label { font-size: 10px; color: #4b6b66; }
+

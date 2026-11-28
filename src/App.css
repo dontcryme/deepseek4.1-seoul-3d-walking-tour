@@ -445,3 +445,95 @@
 .weather-emoji { font-size: 18px; line-height: 1; }
 .weather-label { font-size: 10px; color: #4b6b66; }
 
+/* ---------- street reference panel (SWM-style photo RAG credits) ---------- */
+.streetref-panel {
+  position: absolute;
+  bottom: min(270px, max(18px, 30vh));  /* clears the 240px minimap on >=900px screens; compact below */
+  right: 18px;
+  width: 232px;
+  max-height: min(240px, 45vh);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(244, 246, 239, 0.88);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  z-index: 7;
+  pointer-events: auto;
+  overflow: hidden;
+}
+.streetref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.streetref-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4b6b66;
+  letter-spacing: 0.02em;
+}
+.streetref-toggle {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border: 2px solid rgba(75, 107, 102, 0.25);
+  border-radius: 8px;
+  background: #fff;
+  color: #4b6b66;
+  cursor: pointer;
+}
+.streetref-toggle:hover { background: #e8f1ec; }
+.streetref-empty {
+  font-size: 11px;
+  color: #7a8a84;
+  padding: 4px 2px;
+}
+.streetref-card {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 8px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.65);
+}
+.streetref-card:hover { background: #eef5f0; }
+.streetref-card img {
+  width: 64px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  flex: 0 0 auto;
+}
+.streetref-meta { min-width: 0; }
+.streetref-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: #33443e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.streetref-credit {
+  font-size: 9.5px;
+  color: #6b7a74;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-height: 780px) {
+  .streetref-panel { bottom: 18px; right: 18px; width: 170px; max-height: 132px; gap: 4px; padding: 6px; }
+  .streetref-card img { width: 44px; height: 30px; }
+  .streetref-name { font-size: 10px; }
+  .streetref-credit { font-size: 8.5px; }
+}
+@media (max-width: 720px) {
+  .streetref-panel { width: 190px; bottom: 180px; }
+  .streetref-card img { width: 48px; height: 34px; }
+}
+

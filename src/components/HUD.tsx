@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore, PALETTE, SHAPES, type WeatherType } from '../store';
 import { playerState } from '../lib/playerState';
 import { MiniMap } from './MiniMap';
+import { StreetRefPanel } from './StreetRefPanel';
 
 const WEATHER_OPTIONS: { id: WeatherType; label: string; emoji: string }[] = [
   { id: 'sunny', label: '맑음', emoji: '☀️' },
@@ -102,6 +103,9 @@ export function HUD() {
 
           {/* bottom navigation mini-map */}
           <MiniMap />
+
+          {/* SWM-style real street-photo reference cards (CC credits) */}
+          <StreetRefPanel />
         </div>
       )}
     </>

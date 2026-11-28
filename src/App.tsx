@@ -8,6 +8,7 @@ import { Player } from './components/Player';
 import { Doors } from './components/Doors';
 import { NPCs } from './components/NPCs';
 import { Cars } from './components/Cars';
+import { StreetReference } from './components/StreetReference';
 import CartoonSky from './components/CartoonSky';
 import { TourLogic } from './lib/tour';
 import { HUD } from './components/HUD';
@@ -59,6 +60,7 @@ export default function App() {
           <Doors />
           <Cars />
           <NPCs />
+          <StreetReference />
           <TourLogic />
           <Debug />
           <EffectComposer>

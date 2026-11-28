@@ -30,6 +30,9 @@ interface WorldState {
   visited: number;
   setDestination: (d: Destination) => void;
   markVisited: () => void;
+  // SWM-style street-photo reference layer (world billboards + HUD credits)
+  refPhotos: boolean;
+  toggleRefPhotos: () => void;
 }
 
 export const PALETTE = {
@@ -66,6 +69,9 @@ export const useStore = create<WorldState>((set) => ({
   visited: 0,
   setDestination: (d) => set({ destination: d }),
   markVisited: () => set((s) => ({ visited: s.visited + 1, destination: null })),
+  // SWM-style street-photo reference layer (world billboards + HUD credits)
+  refPhotos: true,
+  toggleRefPhotos: () => set((s) => ({ refPhotos: !s.refPhotos })),
 }));
 
 // expose for headless browser verification of color/shape customization

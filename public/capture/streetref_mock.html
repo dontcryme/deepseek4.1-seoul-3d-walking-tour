@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- StreetRefPanel DOM mock: real App.css + real photos, no R3F canvas needed.
+     Verifies: layout overlaps, panel content, photo CORS + canvas-readability. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>streetref mock</title>
+<link rel="stylesheet" href="/src/App.css" />
+<style>
+  html,body{height:100%;margin:0}
+  body{position:relative;background:#345}
+  .app-root{position:absolute;inset:0}
+</style>
+</head>
+<body>
+<div class="app-root">
+  <!-- weather panel replica (real classes/inline styles as app) -->
+  <div class="weather-panel"><div class="weather-title">날씨</div>
+    <div class="weather-btns"><div class="weather-btn selected"><span class="weather-emoji">☀️</span><span class="weather-label">맑음</span></div></div>
+  </div>
+  <!-- customizer panel replica to check right-column stacking -->
+  <div class="panel"><div class="panel-title">캐릭터</div><div style="height:220px"></div></div>
+  <!-- minimap replica: same fixed geometry as CSS (.minimap 240px round) -->
+  <div class="minimap" style="border-radius:240px"></div>
+  <!-- StreetRefPanel replica: exact markup of StreetRefPanel.tsx -->
+  <div class="streetref-panel" id="srf">
+    <div class="streetref-head">
+      <span class="streetref-title">실사 거리 참조 · Street RAG</span>
+      <button class="streetref-toggle">ON</button>
+    </div>
+    <a class="streetref-card" href="https://www.flickr.com/photos/x">
+      <img id="im0" src="/photos/02ea45ee.jpg" />
+      <div class="streetref-meta"><div class="streetref-name">Test photo 0</div><div class="streetref-credit">creator · CC by · flickr</div></div>
+    </a>
+    <a class="streetref-card" href="https://www.flickr.com/photos/y">
+      <img id="im1" src="/photos/075620d4.jpg" />
+      <div class="streetref-meta"><div class="streetref-name">Test photo 1</div><div class="streetref-credit">creator · CC by-sa · flickr</div></div>
+    </a>
+    <a class="streetref-card" href="https://www.flickr.com/photos/z">
+      <img id="im2" src="/photos/0e3dd742.jpg" />
+      <div class="streetref-meta"><div class="streetref-name">Test photo 2</div><div class="streetref-credit">creator · CC by · flickr</div></div>
+    </a>
+  </div>
+</div>
+<script>
+window.__mockReady = false;
+window.__mock = async () => {
+  const rect = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return {top:r.top,right:innerWidth-r.right,bottom:innerHeight-r.bottom,left:r.left,w:r.width,h:r.height}; };
+  const inter = (a, b) => { if (!a || !b) return {x:0,y:0};
+    const x = Math.min(a.left+a.w, b.left+b.w) - Math.max(a.left, b.left);
+    const y = Math.min(a.top+a.h, b.top+b.h) - Math.max(a.top, b.top);
+    return {x: Math.max(0,x), y: Math.max(0,y)}; };
+  const srf = rect('.streetref-panel'), mm = rect('.minimap'), wp = rect('.weather-panel'), pn = rect('.panel');
+  // CORS/canvas readability test (WebGL texture readiness proxy)
+  let canvasOk = false, canvasErr = null;
+  try {
+    const img = document.getElementById('im0');
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, 64, 48);
+    const d = ctx.getImageData(0, 0, 8, 8).data; // throws SecurityError if tainted
+    canvasOk = d.some(v => v > 0);
+  } catch (e) { canvasErr = String(e); }
+  const imgs = [...document.querySelectorAll('.streetref-card img')].map(i => ({ id:i.id, ok:i.complete && i.naturalWidth>0, w:i.naturalWidth }));
+  return JSON.stringify({
+    srf, minimap: mm, weather: wp,
+    overlap_srf_minimap: inter(srf, mm),
+    overlap_srf_panel: inter(srf, pn),
+    overlap_srf_weather: inter(srf, wp),
+    cards: document.querySelectorAll('.streetref-card').length,
+    imgs, canvasOk, canvasErr,
+  }, null, 1);
+};
+window.addEventListener('load', () => {
+  const check = () => { const i0 = document.getElementById('im0'); if (i0.complete && i0.naturalWidth>0) window.__mockReady = true; else setTimeout(check, 200); };
+  check();
+});
+</script>
+</body>
+</html>

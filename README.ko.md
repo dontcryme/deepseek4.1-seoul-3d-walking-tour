@@ -81,6 +81,19 @@ WebGL2를 지원하는 데스크톱 브라우저(Chrome 권장). 월드는 저�
 | `scripts/extract_osm.py` | OSM Overpass 추출 → `seoul_world.json` |
 | `screenshots/` | 이 빌드에서 촬영한 인게임 컷 |
 
+## 실사 거리 참조 레이어 (Street RAG, 2026-11-29 추가)
+
+[Seoul World Model](https://seoul-world-model.github.io/) (ECCV 2026)의 "street-view RAG로 실도시
+grounding" 컨셉을 웹 스케일로 이식한 레이어입니다 (설계 문서: `docs/SWM_ADAPTATION_PLAN.md`).
+
+- `scripts/fetch_geophotos.py` — Openverse(CC 전용 필터)로 세계 반경 1.25km 그셀에 사진 앵커 120장 수집 →
+  `src/data/geophotos.json` + `public/photos/` (썸네일 로컬 캐시)
+- 3D: 플레이어 인근 사진이 **사진 가로막**으로 도시에 존재 (`src/components/StreetReference.tsx`)
+- HUD: 최근접 3장 참조 카드 + **CC 크레딧(저자·라이선스·원문 링크)** 패널, ON/OFF 토글
+  (`src/components/StreetRefPanel.tsx`)
+- 사진 위치는 셀-센터 기준 **근사 앵커**입니다 (Openverse는 사진 좌표를 공개하지 않음)
+- 모든 표시 사진에 크레딧 표기가 필수입니다 (라이선스 준수는 `docs/SWM_ADAPTATION_PLAN.md` 참조)
+
 ## 라이선스
 
 코드: MIT ([LICENSE](LICENSE)). 동봉된 3D/오디오 애셋은 퍼미시브 라이선스(CC0/MIT) 팩이며 재배포 시 원 라이선스를 따르세요.

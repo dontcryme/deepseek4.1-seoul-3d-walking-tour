@@ -1,8 +1,11 @@
-import { Canvas, useThree } from '@react-three/fiber';
-import { Suspense, useEffect } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Suspense, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { EffectComposer, Bloom, ToneMapping, N8AO, SMAA } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
+import { AerialPerspectiveEffect, ColorGradeEffect } from './lib/postFX';
+import { WEATHER } from './lib/weather';
+import { useStore } from './store';
 import { City } from './components/City';
 import { Player } from './components/Player';
 import { Doors } from './components/Doors';
@@ -34,14 +37,54 @@ function SkyEnvironment() {
     envScene.add(new THREE.Mesh(geo, mat));
     const envTex = pmrem.fromScene(envScene, 0.04).texture;
     scene.environment = envTex;
+    // LAAS lesson: IBL is fill, not key — keep it low so the sun reads as a
+    // single strong source (lit:shadow ≈ 7:1) instead of a flat ambient wash.
+    // Pass-2 VLM: 0.55 washed the key; 0.40 keeps facade contrast readable.
+    scene.environmentIntensity = 0.40;
     pmrem.dispose();
     geo.dispose(); mat.dispose();
-    return () => { scene.environment = null; envTex.dispose(); };
+    return () => { scene.environment = null; scene.environmentIntensity = 1; envTex.dispose(); };
   }, [gl, scene]);
   return null;
 }
 
+// Keeps the LAAS-style post effects in sync with the camera + weather preset.
+function PostFXSync({ grade, aerial }: { grade: ColorGradeEffect; aerial: AerialPerspectiveEffect }) {
+  const { camera } = useThree();
+  const weather = useStore((s) => s.weather);
+  useFrame(() => {
+    aerial.syncCamera(camera);
+  });
+  useEffect(() => {
+    const p = WEATHER[weather];
+    grade.setGrade(p.grade);
+    aerial.setPreset(p);
+  }, [weather, grade, aerial]);
+  return null;
+}
+
 export default function App() {
+  // QA/dev hook: ?nogs=1 skips the 3D Gaussian layer (headless SwiftShader
+  // verification crashes after ~55MB of splat processing; also handy on weak
+  // GPUs). The start-button gate still unlocks via __GS_READY_RESOLVE(false).
+  const skipGaussians = useMemo(() => new URLSearchParams(window.location.search).has('nogs'), []);
+  const grade = useMemo(() => new ColorGradeEffect(), []);
+  const aerial = useMemo(() => new AerialPerspectiveEffect(), []);
+
+  useEffect(() => {
+    if (skipGaussians) {
+      const w = window as unknown as { __GS_READY_RESOLVE?: (ok: boolean) => void };
+      w.__GS_READY_RESOLVE?.(false);
+    }
+  }, [skipGaussians]);
+
+  // QA/dev hook: live-tune the post FX from the console (VLM iteration loop)
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__FX = { grade, aerial };
+    return () => { delete w.__FX; };
+  }, [grade, aerial]);
+
   return (
     <div className="app-root">
       <Canvas
@@ -51,13 +94,16 @@ export default function App() {
         gl={{ antialias: true, toneMapping: THREE.AgXToneMapping, toneMappingExposure: 1.2 }}
       >
         <color attach="background" args={['#d9d2c2']} />
-        <fog attach="fog" args={['#d9d2c2', 200, 1200]} />
+        {/* scene.fog removed: atmospheric perspective is now the depth-aware
+            AerialPerspectiveEffect (LAAS aerial() port) — per-channel extinction,
+            boundary-layer haze and sun in-scattering instead of one flat colour. */}
         <Suspense fallback={null}>
           <CartoonSky />
           <SkyEnvironment />
           <Weather />
+          <PostFXSync grade={grade} aerial={aerial} />
           <City />
-          <Gaussians />
+          {!skipGaussians && <Gaussians />}
           <Player />
           <Doors />
           <Cars />
@@ -66,15 +112,21 @@ export default function App() {
           <TourLogic />
           <Debug />
           <EffectComposer>
-            {/* screen-space AO — the single biggest realism gap vs fable5 (입체감) */}
+            {/* Screen-space AO first: occlusion happens in-scene, the haze below
+                sits between camera and scene — so AO must be applied before the
+                aerial pass dilutes it with distance. */}
             <N8AO
-              quality="medium"
-              aoRadius={1.2}
-              distanceFalloff={0.7}
-              intensity={0.5}
+              quality="high"
+              aoRadius={2.2}
+              distanceFalloff={0.6}
+              intensity={1.15}
+              color="#151b26"
               halfRes
+              depthAwareUpsampling
             />
-            <Bloom intensity={0.35} luminanceThreshold={0.9} mipmapBlur />
+            <primitive object={aerial} dispose={null} />
+            <Bloom intensity={0.3} luminanceThreshold={1.0} mipmapBlur />
+            <primitive object={grade} dispose={null} />
             <ToneMapping mode={ToneMappingMode.AGX} />
             {/* MSAA is off under EffectComposer — SMAA fixes the jagged window/panel
                 edges and the panel-seam moiré on the building facades. */}

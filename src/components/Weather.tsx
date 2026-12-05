@@ -54,6 +54,11 @@ export default function Weather() {
   return (
     <>
       <hemisphereLight args={[preset.hemiSky, preset.hemiGround, preset.hemiIntensity]} />
+      {/* LAAS shadow lesson: quality comes from texel density + correct bias,
+          not from a big blur radius. Tighter frustum (±160m walk scale) =
+          crisper texels than ±210. And normalBias 0.6m was detaching every
+          shadow from its caster (peter-panning) — the "floating, no grounding"
+          look; 0.05m keeps contact crisp while still killing facade acne. */}
       <directionalLight
         ref={sunRef}
         intensity={preset.sunIntensity}
@@ -61,15 +66,15 @@ export default function Weather() {
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
-        shadow-camera-left={-210}
-        shadow-camera-right={210}
-        shadow-camera-top={210}
-        shadow-camera-bottom={-210}
+        shadow-camera-left={-160}
+        shadow-camera-right={160}
+        shadow-camera-top={160}
+        shadow-camera-bottom={-160}
         shadow-camera-near={10}
         shadow-camera-far={520}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.6}
-        shadow-radius={5}
+        shadow-bias={-0.0001}
+        shadow-normalBias={0.05}
+        shadow-radius={2}
       />
       <WeatherParticles type={preset.particle} />
     </>

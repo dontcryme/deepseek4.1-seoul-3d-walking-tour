@@ -1,0 +1,8 @@
+GS pipeline doctor
+py
+3.14.9
+colmap: MISSING
+torch 2.15.0+cu132 cuda True sm (12, 0)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+AttributeError: module 'nerfstudio' has no attribute '__version__'

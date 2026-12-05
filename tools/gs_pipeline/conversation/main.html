@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>GS Pipeline Conversation Log — qwen3.8_FN / tools/gs_pipeline</title>
+<style>
+ body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;background:#0f1117;color:#e6e6ef;margin:0}
+ .wrap{max-width:1080px;margin:0 auto;padding:32px 24px}
+ h1{font-size:22px;border-bottom:2px solid #4f7cff;padding-bottom:8px}
+ h2{font-size:18px;color:#8fb4ff;margin-top:34px}
+ .meta{color:#8a8aa0;font-size:12px}
+ .sec{background:#171a24;border:1px solid #2a2f40;border-radius:8px;padding:16px 20px;margin-top:14px}
+ .toc a{color:#7fb0ff;text-decoration:none}
+ .toc li{margin:4px 0}
+ code{background:#232838;padding:1px 6px;border-radius:4px;font-family:Consolas,monospace;font-size:13px}
+ pre{background:#181c28;border:1px solid #2a2f40;border-radius:6px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.5}
+ .ok{color:#5ddb7c}.warn{color:#ffb454}.bad{color:#ff6b6b}
+ table{border-collapse:collapse;width:100%;font-size:13px}
+ th,td{border:1px solid #2a2f40;padding:6px 10px;text-align:left}
+ th{background:#1c2233}
+ footer{margin-top:40px;border-top:1px solid #2a2f40;color:#8a8aa0;font-size:12px;padding-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Mapillary 3DGS Pipeline — 대화/실행 기록 (append-only)</h1>
+<div class="meta">저장 위치: tools/gs_pipeline/conversation/main.html · 주 산출물 요약은 summaries/*.md · 마지막 갱신: 2026-11-29 (KST)</div>
+
+<h2>목차</h2>
+<ul class="toc">
+  <li><a href="#s1">2026-11-29 15:40 — PC 비정상 종료 복원 → 파이프라인 구축·버그수정·fetch 102장 완료 → colmap/torch 설치 진행</a> <span class="meta">(summaries/01-pipeline-build-and-fetch.md · 마지막 갱신 2026-11-29)</span></li>
+  <li><a href="#s2">2026-11-29 16:20 — COLMAP SfM 완료: 102/102 등록, 3,571 3D points (exhaustive 매칭 보강)</a> <span class="meta">(summaries/02-sfm-registration.md · 마지막 갱신 2026-11-29)</span></li>
+  <li><a href="#s3">2026-11-29 18:10 — train 기동 디버깅 7건 (splatfacto명/transform/libusb/nvcc 13.2 고정) → gsplat 컴파일 진행</a> <span class="meta">(summaries/03-train-debugging.md · 마지막 갱신 2026-11-29)</span></li>
+  <li><a href="#s4">2026-11-29 19:30 — gsplat CUDA 커널 JIT 컴파일(24개 .cu → sm_120) 진행, 백그라운드 SIGTERM 중단 사유 + persist_on_release 대응</a> <span class="meta">(summaries/04-gsplat-compile.md · 마지막 갱신 2026-11-29)</span></li>
+  <li><a href="#s5">2026-11-29 21:00 — 학습 성공(10k steps, 9분) & PLY 패키징 완료 → public/gaussians/ 배치, 버그 9건 해결</a> <span class="meta">(summaries/05-train-success-packaging.md · 마지막 갱신 2026-11-29)</span></li>
+  <li><a href="#s6">2026-11-29 21:30 — 20k 고품질(58MB, 234k 가우시안) + Gaussians.tsx 로더 연동·빌드 성공</a> <span class="meta">(main.html §6 상세 · 마지막 갱신 2026-11-29)</span></li>
+  <li><a href="#s7">2026-11-29 23:10 — 정규화 공간 PLY 버그(transform_enu) 해결 + DropInViewer 정정 + 자동 렌더 검증 —GS 스트립 실측 확인, 도로 회랑 한계 확정</a> <span class="meta">(main.html §7 상세 · 마지막 갱신 2026-11-29)</span></li>
+  <li><a href="#s8">2026-11-30 00:10 — 40k 모델(221k splats, 55MB) shipping + hsqVx10 월드 밖 기각 + 파서 부하 한계</a> <span class="meta">(main.html §8 상세 · 마지막 갱신 2026-11-30)</span></li>
+  <li><a href="#s9">2026-11-30 01:00 — COOP/COEP(crossOriginIsolated)로 gs 정렬 워커 크래시 해결 + 진행률 오버레이 정리</a> <span class="meta">(main.html §9 상세 · 마지막 갱신 2026-11-30)</span></li>
+  <li><a href="#s10">2026-11-30 02:00 — 시작 게이팅(__GS_READY) + sharedMemoryForWorkers:false로 헤더 독립 + context lost 관찰</a> <span class="meta">(main.html §10 상세 · 마지막 갱신 2026-11-30)</span></li>
+  <li><a href="#s11">2026-12-06 03:30 — 게이팅 soft-lock 수정(mount 기반 타이머 + settle解锁) + 40k/SAB 실측 검증 + 하네스 3-state 확인</a> <span class="meta">(summaries/06-gating-fix-and-verification.md · 마지막 갱신 2026-12-06)</span></li>
+</ul>
+
+<h2 id="s1">§1 · 2026-11-29 — 종료 복원, 파이프라인 구축, fetch 완료, 설치 진행</h2>
+<div class="sec">
+<p><b>이전 세션(11-29 02:03~05:56)中断 지점</b>: Mapillary v4 검토(완료·커밋 <code>557a01b</code>) 뒤 "Hermes 없이 개인이 py로 돌릴 수 있는 3DGS 툴킷" 구축 → <code>tools/gs_pipeline/pipeline.py</code> 작성 → fetch 백그라운드 직전 PC 비정상 종료.</p>
+
+<p><b>복원 중 수정한 버그 4건</b> (상세 summaries/01): REPO경로(<code>.env</code> 미탐지) · <code>sys.exit</code> 2인자 2곳 · ensurepip 없는 venv → uv 우회 · colmap 로컬 폴백(micromamba).</p>
+
+<p><b>환경 실측</b>: RTX 5060 Ti 16GB(WSL CUDA /dev/dxg O), 20코어/31GB, python3.12(ensurepip X), sudo 비밀번호 요구 → uv·micromamba 무-sudo 경로.</p>
+
+<p><b>완료</b> <span class="ok">●</span>:</p>
+<pre>fetch → SEQ=NdVtaSQGuOWCZcUe8H79Ts  images=102 (1920x1088, 18MB)
+      gs/NdVtaSQGuOWCZcUe8H79Ts/{images/, poses.json}</pre>
+
+<p><b>진행 중</b> <span class="warn">◐</span>: colmap(micromamba 설치) · torch cu128+nerfstudio(uv, .venv py3.11).</p>
+
+<p><b>개인(비-Agent) 실행 방법</b> — WSL에서, Hermes 필요 없음:</p>
+<pre>cd /mnt/e/dev/LLM/qwen3.8_FN/tools/gs_pipeline
+python3 pipeline.py doctor          # 환경 진단 → GS_DOCTOR_REPORT.txt
+python3 pipeline.py setup           # .venv(py3.11)+torch cu128+nerfstudio (uv 우선)
+bash install_colmap.sh              # sudo 없이 colmap (micromamba)
+python3 pipeline.py fetch --seq auto --min-imgs 100
+python3 pipeline.py colmap --seq NdVtaSQGuOWCZcUe8H79Ts   # CPU, 수 시간
+python3 pipeline.py train  --seq NdVtaSQGuOWCZcUe8H79Ts   # GPU(splatfactos)
+python3 pipeline.py package --seq NdVtaSQGuOWCZcUe8H79Ts  # → public/gaussians/*.ply+meta</pre>
+
+<p>전체 맥락·원리·크레딧(Mapillary CC-BY 2.0)·API 지식은 <code>summaries/01-pipeline-build-and-fetch.md</code> 및 <code>docs/MAPILLARY_3DGS_REVIEW.md</code>.</p>
+</div>
+
+<h2 id="s2">§2 · 2026-11-29 — COLMAP SfM 완료 (102/102 등록, 3,571 points)</h2>
+<div class="sec">
+<p><b>실행 순서</b>: ① colmap 4.x 옵션명 변경(<code>FeatureExtraction.use_gpu</code>)으로 GPU SIFT 정상화 → ② sequential_matcher만 28/102 등록(5조각 분할) → ③ <code>exhaustive_matcher</code>(GPU)+재mapper로 <span class="ok">102/102 단일 재구성, 3,571 points3D, 관측 242.7/img</span> → ④ BA → undistorter(102장) → model_converter TXT. 상세: <code>summaries/02-sfm-registration.md</code>.</p>
+<p><b>수정한 colmap 4.x quirks</b>: 출력 디렉터리 미생성 시 크래시(<code>output_path is not a directory</code>) → pipeline에 mkdir 3곳 보완 · <code>feature_matcher</code> 명령 없음 → exhaustive 사용 · 재구성 선택을 sparse0/+sparse1/ 전역 최대로 확장.</p>
+<p><b>검증</b>: <code>sparse_txt/images.txt</code> 102장 · <code>undistorted/images/</code> 102개 · 학습 입력 준비 완료.</p>
+<p><b>진행 중</b> <span class="warn">◐</span>: nerfstudio(uv) 설치 → 완료 즉시 <code>train --seq NdVtaSQGuOWCZcUe8H79Ts</code> (GPU 20k iters) → package.</p>
+</div>
+
+<h2 id="s3">§3 · 2026-11-29 — ns-train 기동 디버깅 7건</h2>
+<ul>
+  <li><b>메서드명</b>: <code>splatfactos</code> → <code>splatfacto</code> (nerfstudio 1.1.5).</li>
+  <li><code>--pipeline.model.max_num_iterations</code> 없음 → 최상위 <code>--max-num-iterations</code>.</li>
+  <li><b>ns-process-data에 colmap 서브커맨드 제거됨</b> → <code>colmap_utils.colmap_to_json()</code> 라이브러리 직접 호출로 우회, pipeline에 <code>convert</code> 서브커맨드 신설.</li>
+  <li><b>open3d → libusb-1.0.so.0</b> (sudo 불가) → <code>apt-get download</code> + <code>dpkg -x</code>로 <code>.libs/</code> 전개, LD_LIBRARY_PATH 지정.</li>
+  <li><b>해상도 불일치 크래시</b> (undistorted 2006×1101 vs camera 1920×1088): transforms.json은 원본 기준 OPENCV 왜곡계수 → <code>ns_data/images</code>는 <b>원본 이미지</b> 사본이어야 함. convert 코드 수정 완료.</li>
+  <li><b>gsplat CUDA 비활성</b>: nvcc+ninja 필요 → pip로 <code>nvidia-cuda-nvcc==13.2.86</code> (13.5는 torch 13.2 헤더와 충돌), ninja venv 설치.</li>
+  <li>상세: <code>summaries/03-train-debugging.md</code> (개인 실행 커맨드 포함).</li>
+</ul>
+
+<h2 id="s4">§4 · 2026-11-29 — gsplat CUDA 커널 JIT 컴파일 진행 중</h2>
+<ul>
+  <li><b>지금 빌드 중인 것</b>: gsplat 1.4.0의 CUDA 커널 24개 .cu (projection fwd/bwd, rasterize fwd/bwd, SH, optimizer) → torch cpp_extension JIT로 <code>gsplat_cuda.so</code> 생성. 타깃 sm_120 (RTX 5060 Ti Blackwell). 빌드 디렉토리 <code>~/.cache/torch_extensions/py311_cu132/gsplat_cuda/</code>, 25개 타깃.</li>
+  <li><b>이 단계는 100% CPU 작업</b> — GPU 사용은 다음 ns-train 단계부터. nvcc/ptxas/nvvm 전부 13.2.86 통일 (13.5 혼재 시 PTX .version 9.5 vs 9.2 fatal).</li>
+  <li><b>중단 사유</b>: foreground 600s는 PC 종료로 lease lost, 백그라운드 3건은 세션 터닝 SIGTERM(143)으로 킬. → <code>persist_on_release=true</code> 백그라운드 잡 <code>proc_7b53a083d52d</code>로 재기동, 로그 <code>gs_gsplat_ninja.log</code>, ninja 증분 재개.</li>
+  <li>상세: <code>summaries/04-gsplat-compile.md</code>.</li>
+</ul>
+
+<h2 id="s5">§5 · 2026-11-29 — 학습 성공 & PLY 패키징 완료</h2>
+<ul>
+  <li><b>결과</b>: <code>public/gaussians/NdVtaSQGuOWCZcUe8H79Ts.ply</code> (9.28MB, 37,422 가우시안) + <code>.meta.json</code> (ENU scale 5.637e-4, 회전, lon0 127.033077/lat0 37.49452, CC-BY 2.0 credits: motov).</li>
+  <li><b>학습</b>: splatfacto 10,000 steps ≈ 9분 (16GB VRAM, 32~37 Mrays/s), train loss 0.0179, eval PSNR 19.7. exp: ns/ns_data/splatfacto/2026-11-29_201953.</li>
+  <li><b>우회 전략</b>: 백그라운드 잡은 터ン 전환 시 마다 킬 → foreground 580s 세그먼트 분할. resume은 CUDA 710 평가 크래시 → fresh 10k 단일 완주(rc=0).</li>
+  <li>버그 9건(eval-interval 인자, load-dir, weights_only 패치, ns-export gaussian-splat/config.yml, libOpenGL, libcudart 심링크, parse_images_txt 10열) — 상세·재실행 커맨드: <code>summaries/05-train-success-packaging.md</code>.</li>
+  <li><b>남은 것</b>: 게임 쪽 @mkkellogg/gaussian-splats-3d 로더 연결(설치 완료), 품질向上(20k fresh 2-seg / downscale2).</li>
+</ul>
+
+<h2 id="s6">§6 · 2026-11-29 — 20k 고품질 재학습 + 게임 로더 연동 완료</h2>
+<ul>
+  <li><b>20k 재학습</b>: dataparser에 downscale 옵션 없음 → <code>ns_data_d2/</code>(960×544, transforms 계수 0.5 스케일) 생성해 20,000 steps 단일 세그먼트 완주(rc=0, 580s 내), loss 0.0078. exp: ns_d2/.../2026-11-29_204121.</li>
+  <li><b>Export/Package</b>: splat.ply 58MB, 234,074 가우시안 → public/gaussians/NdVtaSQGuOWCZcUe8H79Ts.ply (+meta 동일) — package는 최대 ply 자동 선택.</li>
+  <li><b>게임 연동</b>: <code>src/components/Gaussians.tsx</code> 신규 — meta.json의 rec→ENU similarity(scale/R/rec_center)를 geophotos.json center(local meters, x=east z=north) 기준으로 변환, y/z 스왑 매트리스로 THREE.Group 배치, <code>@mkkellogg/gaussian-splats-3d</code> Scene을 r3f scene에 add. CC-BY 크레딧은 <code>window.__GS_CREDITS__</code>에 노출. App.tsx에 &lt;Gaussians/&gt; 추가.</li>
+  <li><b>빌드 검증</b>: Windows npm (WSL에 node 없음, <code>/mnt/c/Windows/System32/cmd.exe /c "cd /d E:\Dev\LLM\qwen3.8_FN && npm run build"</code>) → tsc 통과 필요 → <code>src/lib/gaussian-splats-3d.d.ts</code> 선언 추가 → <b>빌드 성공 (vite 6.0s)</b>, dist/gaussians/에 ply+meta 포함 확인.</li>
+  <li><b>시각 확인(사용자)</b>: Windows PowerShell → <code>cd E:\Dev\LLM\qwen3.8_FN; npm run dev</code> → 브라우저에서 GS 리프가 도로/건물 위에 로드되는지 확인.</li>
+</ul>
+
+<h2 id="s7">§7 · 2026-11-29 — PLY 정규화 공간 버그 해결 + 실측 렌더 검증 (playwright自动化)</h2>
+<ul>
+  <li><b>원인 확정</b>: ns-export PLY는 <b>nerfstudio 정규화 공간</b>(xyz 13범위)이고 meta.similarity(rec→ENU)만 적용 → 구름이 3m 오브젝트로 압축 → 게임에서 "공중에 뜬 사진 1장/평면 스트립"으로 보이던 현상. <code>dataparser_transforms.json</code>(ns→rec) 누락이 근본 결함.</li>
+  <li><b>변환 수학 확정(카메라 102점 대응 실측, resid 2.6e-10)</b>: <code>ns = scale_dp·(Rd·rec)+t</code>, <code>enu = (s/scale_dp)·ns@(R@Rd)ᵀ</code> (rec_center 상쇄). sigma factor 320.7, det(O)=-1(반사) → 공분산 고유분해로 splat 회전/스케일 변환. <code>tools/gs_pipeline/transform_enu.py</code> 신설(재사용 가능).</li>
+  <li><b>검증</b>: 변환 후 클라우드 4.2km(촬영 도로 138m 회랑 포함), ground_z=-1.5m(카메라 지표 정렬)로 meta 반영 → public/dist 교체를.</li>
+  <li><b>로더 API 실측</b>: 설치본 0.4.7의 export는 <code>DropInViewer</code>(<code>SplatMesh</code> 없음) → <code>viewer.addSplatScene(url)</code>로 정정. d.ts 3회 정정.</li>
+  <li><b>자동 렌더 검증</b>: WSL에 Windows node v24 interop로 vite dev(5175) + browser harness로 게임 구동 → 여행 시작 → <code>window.__TELEPORT(538,-249)</code>(GS 중심, 스폰서 550m) → 촬영: <b>GS 스트립 렌더 확인(VLM 분석: '좌측 40% 사진 질감 벽') + 'Processing splats…' 60초+(58MB/234k 메인쓰레드 파싱)</b>. auto1~3.png 저장.</li>
+  <li><b>한계(정직한 평가)</b>: 본 시퀀스(도보 102프레임)는 <b>단일 도로 회랑</b>만 재건 — 전역 건물 실사화 불가. 'Processing splats' 지연은 0.4.7 파싱 성능. 목표(전체 지도 네이버식 실사) 달성은 <b>블록별 Mapillary 확장</b>(pipeline.py fetch --seq auto → SfM → train → transform_enu → 타일 로딩) 필요.</li>
+</ul>
+
+<h2 id="s8">§8 · 2026-11-30 — 40k 고품질 모델 shipping, 2차 시퀀스 기각</h2>
+<ul>
+  <li><b>40k 반복 학습</b> ns_data_d2(960px) 단일 잡 완주(rc=0, ~14분, exp 2026-11-29_230705) → export 221,547 splats(228,950 중, 7,403 저오퍼시티/0 NaN) 54,945,249B.</li>
+  <li><b>2차 회랑 `hsqVx10_StefEad3QC7txA`(84장) 기각</b>: 게임 월드 bbox(동측 한계 127.0339) 밖 망우 방면 → fetch 그드 실패(IndexError) → 학습 가치 없음 판정. 1km 반경 Mapillary 조사: 유효 커버리지 main(181)+hsqVx10(84), 나머지 14장 이하.</li>
+  <li><b>transform_enu 적용 주의</b>: meta가 identity(재변환용)로 overwrite된 상태에선 sigma factor 5.69e5 폭주(원본 similarity 필요) — package로 원본 meta 재생성 후 transform 재실행(320.7 정상). meta.bak-identity 보존.</li>
+  <li><b>Shipping</b>: public/gaussians/ = 40k ENU 변환 ply(54.9MB) + identity meta(ground_z -1.5), dist 동기.</li>
+  <li><b>검증 한계</b>: 0.4.7 JS 파서는 55MB/221k 파싱 시 브라우저 daemon 크래시(no close frame) — headless 자동검증 불안정, 사용자 네이티브 실행(npm run dev) 권장. 스크린샷 auto1~3/v40k_A~B 저장.</li>
+</ul>
+
+<h2 id="s9">§9 · 2026-11-30 — gs sort worker SharedArrayBuffer 크래시 + 진행률 오버레이 정리</h2>
+<ul>
+  <li><b>DataCloneError (SharedArrayBuffer/crossOriginIsolated)</b>: gs 0.4.7의 스플랫 정렬 워커는 SharedArrayBuffer postMessage 사용 → COOP/COEP 헤더 없으면 워커 사망(정렬 불가). vite.config.ts <code>server.headers</code>/<code>preview.headers</code>에 <code>Cross-Origin-Opener-Policy: same-origin</code> + <code>Cross-Origin-Embedder-Policy: require-corp</code> 추가 → 실측 <code>crossOriginIsolated=True</code>. (vite dev는 config 변경 시 자동 재시작)</li>
+  <li><b>중복 진행률/Processing splats 잔존</b>: 두 진행률 = gs 라이브러리 내장 오버레이(loadingProgressBar/loadingSpinner/infoPanel) + StrictMode 이중 마운트로 2장 중첩, unmount 시 dispose 안 돼 잔존. → DropInViewer 생성자+addSplatScene <code>showProgress:false</code>, unmount 시 <code>viewer.dispose()</code>, window.LoadingUI noop shim. 게임 오버레이('도시를 준비하고 있어요')만 남음.</li>
+  <li><b>무해 경고</b>: THREE.Clock deprecated, PCFSoftShadowMap removed(three 0.187 정책) — 동작 정상, 방치.</li>
+  <li>빌드 통과. 주의: COEP require-corp는 외부 CORS 없는 이미지 차단 — 게임은 로컬 에셋이므로 무관,prod(CloudFront)에도 동일 헤더 필요.</li>
+</ul>
+
+<h2 id="s10">§10 · 2026-11-30 — GS 시작 게이팅(__GS_READY) + SAB 워커 헤더 독립화</h2>
+<ul>
+  <li><b>게이팅</b>: Gaussians.tsx가 <code>window.__GS_READY</code> Promise 생성(addSplatScene 완료→true, 실패/30s fallback→false, soft-lock 방지). LoadingOverlay: 도시+GS 양쪽 완료 시에만 바 숨김, GS 단계 라벨 '실사 거리 로드 중… 100%'. HUD '여행 시작' 버튼: gsReady 전 disable(라벨 '실사 거리 로드 중…').</li>
+  <li><b>DataCloneError 잔존 원인</b>: gs 0.4.7 <code>sharedMemoryForWorkers</code> 기본 true(=SAB→crossOriginIsolated 필수). 사용자 환경 헤더 미적용으로 워커 4개 크래시 → Processing splats 정지.</li>
+  <li><b>해결</b>: DropInViewer 생성자 <code>sharedMemoryForWorkers:false</code> — copy-mode postMessage, 헤더 불필요, 어디서나 동작(정렬 약간 느림). 빌드 통과. COOP/COEP 헤더는 유지(켜지면 자동 고속 경로 불필요 — 상충 없음).</li>
+  <li><b>CONTEXT_LOST_WEBGL</b>: 55MB/221k JS 파싱 스파이크(GPU TDR 추정) — SAB 크래시 제거 후 재발 시 저스플랫 모델(10k, 9.3MB)로 교체 예정.</li>
+  <li>기타 무해: THREE.Clock/PCFSoft/ X3595 / 확장프로그램 listener 잡음.</li>
+</ul>
+
+<h2 id="s11">§11 · 2026-12-06 — 게이팅 soft-lock 수정 + 40k/SAB 실측 검증</h2>
+<ul>
+  <li><b>soft-lock 버그 확정</b>: 30s fallback 타이머가 모듈 평가 시점에 걸려 있어, City geometry 생성(~230s headless 실측)보다 먼저 발동 → 시그널 영구 false → 버튼 영구 disabled + 바 '실사 거리 로드 중… 100%' 고착. splats가 나중에 성공해도 promise 1회성이라 no-op.</li>
+  <li><b>수정</b>: ① Gaussians.tsx — 타이머를 컴포넌트 mount effect로 이동(30s, unmount 시 clear) + 시그널에 settled 플래그(첫 resolve만 반영). ② HUD.tsx/LoadingOverlay.tsx — <code>settled(true/무관)=解锁</code>: false여도 버튼 open, splats는 백그라운드 로드 후 pop-in. 라벨 조건 <code>done &amp;&amp; !gsSettled</code>.</li>
+  <li><b>검증</b>: 빌드 통과(6.78s). 임시 하네스(gate-test.html, 실제 HUD/Overlay/Gaussians 모듈 마운트,用完 삭제): pending→DISABLED, resolve(false)→ENABLED '여행 시작', resolve(true)→ENABLED. 전체 사이클 실측(수정 전 페이지): DataCloneError/CONTEXT_LOST 없음, <code>[gaussians] splat scene ready</code>, ply 54,945,549B 완료.</li>
+  <li><b>배치 사실</b>: splat 영역 = 스폰에서 ~591m(cx +536.7m 동, cz -248.2m 남 — sequence lon0/lat0 127.033077/37.49452). 스폰에 안 보이는 건 버그 아님(투어 구조상 이동 필요), fog 끝 1300m 이내.</li>
+  <li><b>환경 노트</b>: WSL node vite畸形(drvfs 폴링, CPU 44%/응답 34s) → Windows node.exe interop으로 ready 148ms. headless swiftshader는 ~230s 블록 구간에서 CDP 끊김('no close frame')·탭 about:blank 리셋 불안정 — 블록 중 폴링 금지, terminal sleep 후 단일 읽기. 최종 육안은 사용자 네이티브 브라우저.</li>
+  <li><b>미결</b>: 사용자 네이티브 최종 확인(시작 → 강남 스플랫 육안). CONTEXT_LOST 재발 시 10k 모델(9.3MB export/splat.ply) 교체 — 이번엔 미발생.</li>
+</ul>
+
+<footer>Append-only 로그 — 새 세션은 섹션을 추가만 하세요 (요약은 summaries/*.md, TOC 줄만 갱신). 파일 위치가 기준: tools/gs_pipeline/conversation/</footer>
+</div>
+</body>
+</html>

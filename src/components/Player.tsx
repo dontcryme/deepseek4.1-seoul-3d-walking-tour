@@ -45,6 +45,13 @@ export function Player() {
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
 
   const pos = useRef<THREE.Vector3>(new THREE.Vector3(...findSpawn(world.buildings)));
+  // dev/QA hook: window.__TELEPORT(x, z) to jump the player (used by automated verification)
+  useEffect(() => {
+    (window as unknown as Record<string, unknown>).__TELEPORT = (x: number, z: number) => {
+      pos.current.set(x, pos.current.y, z);
+    };
+    return () => { delete (window as unknown as Record<string, unknown>).__TELEPORT; };
+  }, []);
   const vel = useRef(new THREE.Vector3());
   const yaw = useRef(Math.PI);
   const pitch = useRef(0); // default looks horizontally at the city/buildings (not the sky)

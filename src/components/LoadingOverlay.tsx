@@ -27,8 +27,18 @@ export function LoadingOverlay() {
   const [shown, setShown] = useState(0);
   const [visible, setVisible] = useState(true);
   const [done, setDone] = useState(false); // loading finished (state, never unset)
+  const [gsSettled, setGsSettled] = useState(false); // GS signal settled (true=in, false=failed/timeout)
   const seenActive = useRef(false);
   const startedMusic = useRef(false);
+
+  // splats signal: settles true (in) or false (failed/timeout) — either way the bar
+  // may hide once the city itself is done; late splats simply pop into the world.
+  useEffect(() => {
+    const sig = (window as unknown as Record<string, unknown>).__GS_READY as
+      | Promise<boolean>
+      | undefined;
+    (sig ?? Promise.resolve(true)).then(() => setGsSettled(true));
+  }, []);
 
   // monotonic progress + snap to 100 once loading actually finishes
   useEffect(() => {
@@ -44,14 +54,14 @@ export function LoadingOverlay() {
     }
   }, [active, progress]);
 
-  // fade out shortly after loading is done. Separate effect so the hide timer
-  // is never cleared by progress/active updates in the effect above.
+  // the bar only hides when BOTH city assets are done and the GS signal has settled;
+  // while city is done but splats still stream/parse, keep the bar with a GS label
   useEffect(() => {
-    if (!done) return;
+    if (!done || !gsSettled) return;
     stopLoadingMusic();
     const t = window.setTimeout(() => setVisible(false), 400);
     return () => window.clearTimeout(t);
-  }, [done]);
+  }, [done, gsSettled]);
 
   // start calm music on the first user gesture while still loading
   useEffect(() => {
@@ -78,7 +88,7 @@ export function LoadingOverlay() {
       </div>
       <div className="loading-bar-label">
         <span className="loading-spinner" />
-        도시를 준비하고 있어요… {pct}%
+        {done && !gsSettled ? '실사 거리 로드 중… 100%' : `도시를 준비하고 있어요… ${pct}%`}
       </div>
     </div>
   );

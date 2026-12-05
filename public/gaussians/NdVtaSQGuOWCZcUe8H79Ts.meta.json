@@ -1,0 +1,46 @@
+{
+ "sequence": "NdVtaSQGuOWCZcUe8H79Ts",
+ "ply": "/gaussians/NdVtaSQGuOWCZcUe8H79Ts.ply",
+ "images": 102,
+ "similarity": {
+  "scale": 1.0,
+  "R": [
+   [
+    1,
+    0,
+    0
+   ],
+   [
+    0,
+    1,
+    0
+   ],
+   [
+    0,
+    0,
+    1
+   ]
+  ],
+  "rec_center": [
+   0,
+   0,
+   0
+  ],
+  "enu_center": [
+   11219820.45061901,
+   4144797.045010393,
+   40.0
+  ],
+  "lon0": 127.033077,
+  "lat0": 37.49452,
+  "ground_z": -1.5
+ },
+ "credits": [
+  {
+   "creator": "motov",
+   "license": "CC-BY 2.0",
+   "url": "https://www.mapillary.com/map/embed?sequence=NdVtaSQGuOWCZcUe8H79Ts"
+  }
+ ],
+ "note": "xyz pre-transformed ns->ENU meters (40k d2 model, 2026-11-29 23:30); ground_z=game y offset"
+}

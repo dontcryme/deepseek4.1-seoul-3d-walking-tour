@@ -25,6 +25,17 @@ export function HUD() {
   const weather = useStore((s) => s.weather);
   const setWeather = useStore((s) => s.setWeather);
 
+  // start button unlocks once the gaussian-splat layer SETTLES — true (splats in)
+  // or false (failed/timeout). Unlocking on false is the soft-lock guard: the user
+  // can always start the tour; splats that arrive later just pop into the world.
+  const [gsReady, setGsReady] = useState(false);
+  useEffect(() => {
+    const sig = (window as unknown as Record<string, unknown>).__GS_READY as
+      | Promise<boolean>
+      | undefined;
+    (sig ?? Promise.resolve(true)).then(() => setGsReady(true));
+  }, []);
+
   const handleStart = () => {
     start();
     // pointer lock must be requested inside a user gesture
@@ -44,8 +55,13 @@ export function HUD() {
               나만의 캐릭터를 꾸미고,<br />
               서울 도심 한복판의 골목과 빌딩 사이를 걸어보세요.
             </p>
-            <button className="start-btn" onClick={handleStart}>
-              여행 시작
+            <button
+              className="start-btn"
+              onClick={handleStart}
+              disabled={!gsReady}
+              title={gsReady ? '' : '실사 거리 로드를 기다리는 중'}
+            >
+              {gsReady ? '여행 시작' : '실사 거리 로드 중…'}
             </button>
             <div className="start-controls">
               <span><b>W A S D</b> 이동</span>

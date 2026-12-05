@@ -4,12 +4,11 @@ import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import worldJson from '../data/seoul_world.json';
 import type { WorldData } from '../types';
-import { buildBuildingGeometry, buildRoadGeometry, buildRoadMarksGeometry, buildRoadSidewalkGeometry, buildCrosswalkGeometry, buildBuildingWindowsGeometry, CollisionGrid, makeGrassTexture, makeAsphaltTexture, filterBuildingsOffRoads } from '../lib/geo';
+import { buildBuildingGeometry, buildRoadGeometry, buildRoadMarksGeometry, buildRoadSidewalkGeometry, buildCrosswalkGeometry, buildBuildingWindowsGeometry, CollisionGrid, makeGrassTexture, makeAsphaltTexture, makeSidewalkTexture, filterBuildingsOffRoads } from '../lib/geo';
 import { pickTreeSpots, buildTreeField } from '../lib/trees';
 import { pickGrassSpots, buildGrassField } from '../lib/grass';
 import { buildBuildingLabelGroup } from '../lib/labels';
 import { buildingAssetPlacements, isAssetBuilding } from '../lib/buildingAssets';
-import { TOON_GLSL } from '../lib/toon';
 import { BuildingAssets } from './BuildingAssets';
 import { useStore } from '../store';
 
@@ -23,6 +22,8 @@ export const collisionGrid = new CollisionGrid(world.buildings);
 export { world };
 
 // ---- sketch draw-in reveal: injects an aReveal attribute + uReveal uniform ----
+function makeRevealMaterial(kind: 'fill'): THREE.MeshStandardMaterial;
+function makeRevealMaterial(kind: 'outline'): THREE.MeshBasicMaterial;
 function makeRevealMaterial(kind: 'fill' | 'outline') {
   const uniform = { value: 0 };
   const mat =
@@ -41,7 +42,7 @@ function makeRevealMaterial(kind: 'fill' | 'outline') {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvReveal = aReveal;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vReveal;\nuniform float uReveal;')
-      .replace('#include <fog_fragment>', 'if (vReveal > uReveal) discard;\n' + (kind === 'fill' ? TOON_GLSL : '') + '#include <fog_fragment>');
+      .replace('#include <fog_fragment>', 'if (vReveal > uReveal) discard;\n#include <fog_fragment>');
   };
   (mat as unknown as { userData: { revealUniform: { value: number } } }).userData.revealUniform = uniform;
   return mat;
@@ -59,11 +60,11 @@ float fNoise(vec3 p){ vec3 i=floor(p); vec3 f=fract(p); f=f*f*(3.0-2.0*f);
 float fFbm(vec3 p){ float a=0.5; float s=0.0; for(int i=0;i<4;i++){ s+=a*fNoise(p); p*=2.0; a*=0.5; } return s; }
 `;
 
-// ---- cel / toon shading: shared TOON_GLSL imported from '../lib/toon' ----
-// Quantizes the lit output luminance into discrete bands (ref look). Keeps chroma
-// but snaps brightness to stepped tones. Injected BEFORE fog (fog_fragment) so
-// distant buildings fade smoothly instead of banding the fog blend.
-function makeBuildingMaterial(facade: THREE.Texture) {
+// ---- photoreal building material (photoreal pass 2026-12-06) ----
+// World-space triplanar concrete albedo + roughness (no per-building UVs needed),
+// value-noise normal perturbation, darker gravelly ROOF tone mixed in by normal.y,
+// and per-floor slab banding kept subtle. Toon banding removed.
+function makeBuildingMaterial(facade: THREE.Texture, rough: THREE.Texture) {
   const uniform = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -74,40 +75,58 @@ function makeBuildingMaterial(facade: THREE.Texture) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uReveal = uniform;
     shader.uniforms.uFacade = { value: facade };
+    shader.uniforms.uRough = { value: rough };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aReveal;\nvarying float vReveal;\nvarying float vWorldY;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNormal;\nuniform float uReveal;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvReveal = aReveal;\nvWorldY = position.y;\nvWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWorldNormal = normalize(mat3(modelMatrix) * normal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vReveal;\nvarying float vWorldY;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNormal;\nuniform float uReveal;\nuniform sampler2D uFacade;\n' + FACADE_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying float vReveal;\nvarying float vWorldY;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNormal;\nuniform float uReveal;\nuniform sampler2D uFacade;\nuniform sampler2D uRough;\n' + FACADE_GLSL)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' +
+        '// photoreal: triplanar concrete roughness variation (wear / weathering patches)\n' +
+        'vec3 rw = normalize(vWorldNormal);\n' +
+        'vec3 rb = pow(abs(rw), vec3(4.0));\n' +
+        'rb /= (rb.x + rb.y + rb.z + 1e-5);\n' +
+        'float rgh = texture2D(uRough, vWorldPos.zy * 0.2).r * rb.x + texture2D(uRough, vWorldPos.xz * 0.2).r * rb.y + texture2D(uRough, vWorldPos.xy * 0.2).r * rb.z;\n' +
+        'roughnessFactor = clamp(roughnessFactor * (0.55 + 0.9 * rgh), 0.08, 1.0);')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' +
         'float bh = fFbm(vWorldPos * 2.4);\n' +
         'float bhx = fFbm((vWorldPos + vec3(0.12, 0.0, 0.0)) * 2.4);\n' +
         'float bhz = fFbm((vWorldPos + vec3(0.0, 0.0, 0.12)) * 2.4);\n' +
         'normal = normalize(normal + vec3(bh - bhx, 0.0, bh - bhz) * 0.5);')
       .replace('#include <fog_fragment>', 'if (vReveal > uReveal) discard;\n' +
-        TOON_GLSL +
-        'float fl = mod(vWorldY, 3.0);\n' +
-        'float band = smoothstep(2.62, 2.96, fl);\n' +
-        'gl_FragColor.rgb *= mix(1.0, 0.82, band * 0.5);\n' +
-        '// world-space triplanar concrete texture (CC0 Poly Haven) — no per-building UVs needed\n' +
+        '// world-space triplanar concrete albedo (CC0 Poly Haven) — no per-building UVs needed\n' +
         'vec3 nw = normalize(vWorldNormal);\n' +
         'vec3 nblend = pow(abs(nw), vec3(4.0));\n' +
         'nblend /= (nblend.x + nblend.y + nblend.z + 1e-5);\n' +
-        'float tsc = 0.09;\n' +
+        'float tsc = 0.2;\n' +
         'vec4 fac = vec4(0.0);\n' +
         'fac += texture2D(uFacade, vWorldPos.zy * tsc) * nblend.x;\n' +
         'fac += texture2D(uFacade, vWorldPos.xz * tsc) * nblend.y;\n' +
         'fac += texture2D(uFacade, vWorldPos.xy * tsc) * nblend.z;\n' +
-        'gl_FragColor.rgb *= fac.rgb;\n#include <fog_fragment>');
+        '// photoreal: flat roofs read as dark gravel/membrane, not facade concrete\n' +
+        'float roofMix = smoothstep(0.55, 0.85, nw.y);\n' +
+        'float gr = 0.78 + 0.44 * fFbm(vWorldPos * 3.5);\n' +
+        'vec3 roofCol = vec3(0.40, 0.42, 0.40) * gr;\n' +
+        'float fl = mod(vWorldY, 3.0);\n' +
+        'float band = smoothstep(2.62, 2.96, fl) * (1.0 - roofMix);\n' +
+        'gl_FragColor.rgb *= mix(1.0, 0.85, band * 0.5);\n' +
+        'gl_FragColor.rgb *= mix(fac.rgb, roofCol, roofMix);\n#include <fog_fragment>');
   };
   (mat as unknown as { userData: { revealUniform: { value: number } } }).userData.revealUniform = uniform;
   return mat;
 }
 
-// ---- sketch edge-line material: dark line work that draws in with the reveal ----
-function makeRevealLineMaterial() {
+// ---- road paint material: thermoplastic lane markings with draw-in reveal
+// (photoreal pass: painted ribbon quads replace 1px LineBasicMaterial strokes) ----
+function makeRevealPaintMaterial(color = '#edf0e7') {
   const uniform = { value: 0 };
-  const mat = new THREE.LineBasicMaterial({ color: '#2f3a34', transparent: true, opacity: 0.30 });
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    roughness: 0.55,
+    metalness: 0.0,
+  });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uReveal = uniform;
     shader.vertexShader = shader.vertexShader
@@ -119,51 +138,6 @@ function makeRevealLineMaterial() {
   };
   (mat as unknown as { userData: { revealUniform: { value: number } } }).userData.revealUniform = uniform;
   return mat;
-}
-
-// ---- white dashed center-line marks material: vertex colors + draw-in reveal ----
-function makeRevealMarksMaterial() {
-  const uniform = { value: 0 };
-  const mat = new THREE.LineBasicMaterial({ vertexColors: true });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uReveal = uniform;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aReveal;\nvarying float vReveal;\nuniform float uReveal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvReveal = aReveal;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vReveal;\nuniform float uReveal;')
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (vReveal > uReveal) discard;');
-  };
-  (mat as unknown as { userData: { revealUniform: { value: number } } }).userData.revealUniform = uniform;
-  return mat;
-}
-
-// ---- bold sketch outline: vertex-normal-offset inverted hull (uniform stroke, +reveal) ----
-function makeOutlineMaterial(color = '#2f3a34', thickness = 1.1) {
-  const uniform = { value: 0 };
-  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uReveal = uniform;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aReveal;\nvarying float vReveal;\nuniform float uReveal;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normal * mix(${thickness}, 0.03, smoothstep(0.55, 0.9, abs(normal.y)));\nvReveal = aReveal;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vReveal;\nuniform float uReveal;')
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (vReveal > uReveal) discard;');
-  };
-  (mat as unknown as { userData: { revealUniform: { value: number } } }).userData.revealUniform = uniform;
-  return mat;
-}
-
-// ---- extract sketch edges (sharp dihedral corners) from a geometry + per-vertex reveal ----
-function edgeGeometry(geo: THREE.BufferGeometry | null, angleDeg = 25) {
-  if (!geo) return null;
-  const eg = new THREE.EdgesGeometry(geo, angleDeg);
-  const pos = eg.getAttribute('position');
-  const reveal = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) reveal[i] = pos.getY(i);
-  eg.setAttribute('aReveal', new THREE.BufferAttribute(reveal, 1));
-  return eg;
 }
 
 // ---- dark window material with draw-in reveal (discard above uReveal) ----
@@ -173,9 +147,9 @@ function makeRevealSolidMaterial(color = '#5d7f92') {
     color,
     vertexColors: true,
     side: THREE.DoubleSide,
-    roughness: 0.18,
-    metalness: 0.22,
-    envMapIntensity: 0.7,
+    roughness: 0.08,
+    metalness: 0.4,
+    envMapIntensity: 1.5,
   });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uReveal = uniform;
@@ -210,17 +184,19 @@ export function City() {
   const asphaltTex = useMemo(() => makeAsphaltTexture(256, 1), []);
   const destination = useStore((s) => s.destination);
   const phase = useStore((s) => s.phase);
+  const pavementTex = useMemo(() => makeSidewalkTexture(256), []);
   const facadeTex = useTexture('/textures/concrete_diff.jpg');
-  useMemo(() => { facadeTex.wrapS = facadeTex.wrapT = THREE.RepeatWrapping; facadeTex.colorSpace = THREE.SRGBColorSpace; facadeTex.anisotropy = 4; }, [facadeTex]);
-  const buildMat = useMemo(() => makeBuildingMaterial(facadeTex), [facadeTex]);
-  const windowMat = useMemo(() => makeRevealSolidMaterial('#2f3a34'), []);
-  const roadMat = useMemo(() => { const m = makeRevealMaterial('fill'); m.map = asphaltTex; m.needsUpdate = true; return m; }, [asphaltTex]);
-  const lineMat = useMemo(() => makeRevealLineMaterial(), []);
-  const roadLineMat = useMemo(() => makeRevealLineMaterial(), []);
-  const roadMarksMat = useMemo(() => makeRevealMarksMaterial(), []);
-  const crosswalkMat = useMemo(() => makeRevealMaterial('fill'), []);
-  const outlineMat = useMemo(() => makeOutlineMaterial('#2f3a34', 0.4), []);
-  const roadEdges = useMemo(() => edgeGeometry(roadGeo, 30), [roadGeo]);
+  const roughTex = useTexture('/textures/concrete_rough.jpg');
+  useMemo(() => {
+    for (const t of [facadeTex, roughTex]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+    facadeTex.colorSpace = THREE.SRGBColorSpace;
+  }, [facadeTex, roughTex]);
+  const buildMat = useMemo(() => makeBuildingMaterial(facadeTex, roughTex), [facadeTex, roughTex]);
+  const windowMat = useMemo(() => makeRevealSolidMaterial('#33434f'), []);
+  const roadMat = useMemo(() => { const m = makeRevealMaterial('fill'); m.map = asphaltTex; m.roughness = 0.94; m.needsUpdate = true; return m; }, [asphaltTex]);
+  const sidewalkMat = useMemo(() => { const m = makeRevealMaterial('fill'); m.map = pavementTex; m.roughness = 0.9; m.needsUpdate = true; return m; }, [pavementTex]);
+  const crosswalkMat = useMemo(() => { const m = makeRevealMaterial('fill'); m.color = new THREE.Color('#e2e6dd'); m.roughness = 0.55; m.needsUpdate = true; return m; }, []);
+  const roadPaintMat = useMemo(() => makeRevealPaintMaterial('#edf0e7'), []);
   const startRef = useRef<number | null>(null);
 
   // one-time sketch draw-in intro: buildings grow up, roads draw along length.
@@ -229,11 +205,8 @@ export function City() {
     if (phase !== 'playing') {
       buildMat.userData.revealUniform.value = 0;
       windowMat.userData.revealUniform.value = 0;
-      lineMat.userData.revealUniform.value = 0;
-      outlineMat.userData.revealUniform.value = 0;
       roadMat.userData.revealUniform.value = 0;
-      roadLineMat.userData.revealUniform.value = 0;
-      roadMarksMat.userData.revealUniform.value = 0;
+      roadPaintMat.userData.revealUniform.value = 0;
       return;
     }
     if (startRef.current === null) startRef.current = clock.elapsedTime;
@@ -241,33 +214,29 @@ export function City() {
     const e = 1 - Math.pow(1 - Math.min(1, t), 3); // ease-out cubic
     buildMat.userData.revealUniform.value = e * MAX_H;
     windowMat.userData.revealUniform.value = e * MAX_H;
-    lineMat.userData.revealUniform.value = e * MAX_H;
-    outlineMat.userData.revealUniform.value = e * MAX_H;
     roadMat.userData.revealUniform.value = e;
-    roadLineMat.userData.revealUniform.value = e * 2; // road edges reveal faster (they're flat, y≈0)
-    roadMarksMat.userData.revealUniform.value = e * 2; // dashes reveal with the road
+    roadPaintMat.userData.revealUniform.value = e * 2; // markings reveal with the road
   });
 
   return (
     <>
-      {/* ground: lush procedural cartoon grass */}
+      {/* ground: realistic muted grass (texture sets the tone) */}
       <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow>
         <planeGeometry args={[2400, 2400]} />
-        <meshStandardMaterial map={grassTex} color="#e6efe0" roughness={1} />
+        <meshStandardMaterial map={grassTex} roughness={1} />
       </mesh>
 
-      {/* roads: pastel fill + sketch edge lines + concrete sidewalk/curb border */}
+      {/* roads: dark tarmac + painted markings + paved sidewalk/curb border */}
       {roadGeo && (
         <>
           <mesh geometry={roadGeo} material={roadMat} receiveShadow />
-          {roadWalkGeo && <mesh geometry={roadWalkGeo} material={roadMat} receiveShadow />}
-          {roadEdges && <lineSegments geometry={roadEdges} material={roadLineMat} />}
-          {roadMarksGeo && <lineSegments geometry={roadMarksGeo} material={roadMarksMat} name="roadMarks" />}
+          {roadWalkGeo && <mesh geometry={roadWalkGeo} material={sidewalkMat} receiveShadow />}
+          {roadMarksGeo && <mesh geometry={roadMarksGeo} material={roadPaintMat} name="roadMarks" receiveShadow />}
           {crosswalkGeo && <mesh geometry={crosswalkGeo} material={crosswalkMat} name="crosswalks" receiveShadow />}
         </>
       )}
 
-      {/* buildings: pastel fill (no black sketch outline — removed, see wrong10) */}
+      {/* buildings: PBR concrete facade + realistic palette (photoreal pass) */}
       {buildingGeo && (
         <>
           <mesh geometry={buildingGeo} material={buildMat} castShadow receiveShadow />

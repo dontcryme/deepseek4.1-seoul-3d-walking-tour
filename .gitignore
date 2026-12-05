@@ -45,3 +45,4 @@ tools/gs_pipeline/gs/
 tools/gs_pipeline/*.deb
 gs_batch.done
 public/gaussians/*.bak-identity
+*.done

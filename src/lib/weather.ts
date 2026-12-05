@@ -28,10 +28,12 @@ export interface WeatherPreset {
 export const WEATHER: Record<WeatherType, WeatherPreset> = {
   sunny: {
     label: '맑음', emoji: '☀️',
-    skyTop: [0.451, 0.635, 0.804], skyHorizon: [0.788, 0.871, 0.922], skyCloud: [0.953, 0.965, 0.965],
-    sunColor: [1.0, 0.949, 0.847], sunDir: { x: 0.28, y: 0.72, z: -0.5 },
-    fogColor: '#c9deeb', fogNear: 240, fogFar: 1300,
-    sunIntensity: 1.7, sunColorHex: '#fff1da', hemiIntensity: 0.92, hemiSky: '#eef8f2', hemiGround: '#8a9c86',
+    // photoreal pass: warm late-afternoon sun (Atlantis golden-hour influence) —
+    // lower/warmer key light + warm haze gives depth instead of a flat noon wash
+    skyTop: [0.30, 0.48, 0.73], skyHorizon: [0.91, 0.82, 0.66], skyCloud: [0.97, 0.90, 0.78],
+    sunColor: [1.0, 0.87, 0.68], sunDir: { x: 0.40, y: 0.52, z: -0.52 },
+    fogColor: '#d9d2c2', fogNear: 200, fogFar: 1200,
+    sunIntensity: 2.1, sunColorHex: '#ffe2b8', hemiIntensity: 0.78, hemiSky: '#d4e2ee', hemiGround: '#8a7a60',
     particle: 'none', rainSound: false,
   },
   day: {

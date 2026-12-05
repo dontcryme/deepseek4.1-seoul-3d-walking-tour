@@ -3,7 +3,6 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { world } from './City';
-import { applyToon } from '../lib/toon';
 
 const CAR_SPEED = 6; // m/s
 const CAR_RADIUS = 0.34;
@@ -71,20 +70,7 @@ function TrafficCar({ gltf, path }: { gltf: any; path: CarPath }) {
   const model = useMemo(() => {
     const m = gltf.scene.clone(true) as THREE.Group;
     m.updateMatrixWorld(true);
-    // cel / toon banding on every car material (shared lib/toon — idempotent, so
-    // shared GLB mats across clones only get it once). Skip near-invisible glass so
-    // the windows keep their transparent sheen instead of banding to a flat tone.
-    m.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const mat of mats) {
-        if (!mat) continue;
-        const anyMat = mat as THREE.MeshStandardMaterial;
-        const isGlass = anyMat.transparent && anyMat.opacity < 0.6;
-        if (!isGlass) applyToon(mat);
-      }
-    });
+    // photoreal pass: car GLB materials keep their native PBR shading (toon removed)
     // drop the body so the tyres rest on the ground
     const box = new THREE.Box3().setFromObject(m);
     m.position.y = -box.min.y;

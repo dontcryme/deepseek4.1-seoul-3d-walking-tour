@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useGLTF, useTexture, Instances, Instance } from '@react-three/drei';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { applyToon } from '../lib/toon';
 import { ASSETS, type AssetPlacement } from '../lib/buildingAssets';
 
 // The Crayon assets are flat-coloured dioramas that bake a ground/plaza patch (paving,
@@ -155,10 +154,7 @@ export function BuildingAssets({ placements }: { placements: AssetPlacement[] })
         metalness: 0.0,
         normalScale: new THREE.Vector2(0.3, 0.3),
       });
-      // cel / toon banding (shared lib/toon applyToon): quantize the lit output
-      // luminance into discrete bands for the ref pastel-cartoon look. Injected at
-      // the fog_fragment slot (BEFORE fog) so distant assets fade smoothly.
-      applyToon(mt);
+      // photoreal pass: asset materials keep native PBR shading (toon removed)
       m[a.slug] = mt;
     }
     return m;

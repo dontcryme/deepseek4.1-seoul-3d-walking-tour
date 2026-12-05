@@ -29,7 +29,7 @@ function SkyEnvironment() {
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `varying vec3 vPos; void main(){ float h = normalize(vPos).y; vec3 top = vec3(0.22,0.64,0.62); vec3 hor = vec3(0.62,0.86,0.84); vec3 sun = vec3(1.0,0.95,0.85); vec3 c = mix(hor, top, smoothstep(0.0,0.75,h)); c += sun * pow(max(0.0, normalize(vPos).x*0.5+normalize(vPos).z*0.2+normalize(vPos).y*0.7), 8.0) * 0.5; gl_FragColor = vec4(c,1.0); }`,
+      fragmentShader: `varying vec3 vPos; void main(){ float h = normalize(vPos).y; vec3 top = vec3(0.30,0.52,0.78); vec3 hor = vec3(0.85,0.82,0.72); vec3 sun = vec3(1.0,0.90,0.75); vec3 c = mix(hor, top, smoothstep(0.0,0.75,h)); c += sun * pow(max(0.0, normalize(vPos).x*0.5+normalize(vPos).z*0.2+normalize(vPos).y*0.7), 8.0) * 0.5; gl_FragColor = vec4(c,1.0); }`,
     });
     envScene.add(new THREE.Mesh(geo, mat));
     const envTex = pmrem.fromScene(envScene, 0.04).texture;
@@ -45,13 +45,13 @@ export default function App() {
   return (
     <div className="app-root">
       <Canvas
-        shadows={{ type: THREE.PCFSoftShadowMap }}
+        shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 1.5]}
         camera={{ fov: 45, near: 0.1, far: 3000, position: [0, 12, 18] }}
         gl={{ antialias: true, toneMapping: THREE.AgXToneMapping, toneMappingExposure: 1.2 }}
       >
-        <color attach="background" args={['#c9deeb']} />
-        <fog attach="fog" args={['#c9deeb', 240, 1300]} />
+        <color attach="background" args={['#d9d2c2']} />
+        <fog attach="fog" args={['#d9d2c2', 200, 1200]} />
         <Suspense fallback={null}>
           <CartoonSky />
           <SkyEnvironment />

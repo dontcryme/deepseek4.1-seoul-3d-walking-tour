@@ -43,7 +43,10 @@ export default function Weather() {
     const l = sunRef.current;
     if (!l) return;
     const px = playerState.x, pz = playerState.z;
-    l.position.set(px + 130, 160, pz + 70);
+    // place the key light along the preset's sunDir so shadows match the sky sun
+    const d = preset.sunDir;
+    const inv = 1 / Math.max(1e-3, Math.hypot(d.x, d.y, d.z));
+    l.position.set(px + d.x * inv * 240, d.y * inv * 240, pz + d.z * inv * 240);
     l.target.position.set(px, 0, pz);
     l.target.updateMatrixWorld();
   });
@@ -56,8 +59,8 @@ export default function Weather() {
         intensity={preset.sunIntensity}
         color={preset.sunColorHex}
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
         shadow-camera-left={-210}
         shadow-camera-right={210}
         shadow-camera-top={210}

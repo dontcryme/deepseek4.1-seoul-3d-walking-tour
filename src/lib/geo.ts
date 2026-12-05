@@ -9,20 +9,17 @@ function hash01(n: number): number {
   return s - Math.floor(s);
 }
 
-// ---- vibrant building palette by usage (ref_play / github demo vibe: pastel but varied) ----
+// ---- realistic urban building palette by usage (photoreal pass 2026-12-06:
+// muted concrete/glass/brick tones of real Seoul streetscapes, not pastels) ----
 export const BUILDING_PALETTE = [
-  // cool blues / teals
-  '#8ec9d4', '#a7d8de', '#7fc4cf', '#b3dbe3', '#9ad0d8',
-  // warm creams / tans / peach
-  '#e8dcc0', '#d9c9a8', '#e6cfa6', '#d8b98e', '#e9d6b8',
-  // pastel pinks / roses
-  '#e7b9a8', '#ecc1b0', '#e0a89a', '#e8c0ae',
-  // pastel greens / mints
-  '#b7d8b0', '#a6cba2', '#c2e0bd', '#8fbf8a',
-  // pastel lavenders / purples
-  '#c9c2e0', '#b8b0d6', '#d0c9e6',
-  // brick / terracotta
-  '#d39a7c', '#c48a6a', '#cf9e82',
+  // concrete greys
+  '#c8c4b8', '#b8bcc0', '#d0ccc0', '#a8b0b4', '#9ca4a8',
+  // warm stone / tan
+  '#c4b8a8', '#b0a898', '#d4d0c4',
+  // muted brick / terracotta
+  '#b98d74', '#a87f68',
+  // slate / sage
+  '#a4aca0', '#8f988c',
 ];
 
 // pick a usage-appropriate sub-palette so buildings read as offices / homes /
@@ -30,17 +27,17 @@ export const BUILDING_PALETTE = [
 function typePalette(type: string): string[] {
   const t = (type || 'yes').toLowerCase();
   if (t.includes('office') || t.includes('commercial') || t.includes('hotel') || t.includes('bank'))
-    return ['#9ad0d8', '#8ec9d4', '#b3dbe3', '#a7d8de', '#cfd8e0'];
+    return ['#9fb2bd', '#8da3b0', '#b4c2c9', '#a6b6bf', '#c6cdd1'];   // glass tower blue-greys
   if (t.includes('apartment') || t.includes('residential') || t.includes('dormitory'))
-    return ['#e8dcc0', '#e6cfa6', '#e9d6b8', '#d8b98e', '#e7b9a8'];
+    return ['#e6e2d6', '#dcd6c6', '#eae7dd', '#d2ccbe', '#e0d8c6'];   // white/cream apartments
   if (t.includes('school') || t.includes('kindergarten') || t.includes('government') || t.includes('church') || t.includes('university'))
-    return ['#e8dcc0', '#d9c9a8', '#cf9e82', '#d0c9e6'];
+    return ['#ded9cc', '#cfc9ba', '#d6d0c2', '#c8c2b4'];              // institutional stone
   if (t.includes('retail') || t.includes('shop') || t.includes('market'))
-    return ['#ecc1b0', '#e7b9a8', '#d39a7c', '#c9c2e0'];
+    return ['#d6c2b4', '#c9b6a8', '#d0bcae', '#c2b2a4'];              // warm retail frontages
   if (t.includes('industrial') || t.includes('warehouse') || t.includes('factory'))
-    return ['#c48a6a', '#a2c0ae', '#cf9e82'];
+    return ['#aeaca2', '#a2a69c', '#b6b2a6'];                         // utilitarian grey
   if (t.includes('house') || t.includes('detached') || t.includes('terrace'))
-    return ['#b7d8b0', '#c2e0bd', '#e9d6b8', '#d0c9e6', '#e7b9a8'];
+    return ['#d4d0c2', '#c6c2b2', '#dad6ca', '#bcc0b2', '#cec4b4'];  // low-rise homes
   return BUILDING_PALETTE;
 }
 
@@ -67,7 +64,7 @@ export function buildingColor(b: Building): THREE.Color {
   // palette was reading as near-uniform grey). Clamp low at 0 so dark linear
   // colours can't go negative.
   const luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-  const k = 1.6;
+  const k = 1.12; // photoreal pass: mild chroma lift only (AgX still desaturates)
   c.r = Math.max(0, luma + (c.r - luma) * k);
   c.g = Math.max(0, luma + (c.g - luma) * k);
   c.b = Math.max(0, luma + (c.b - luma) * k);
@@ -120,13 +117,13 @@ export function makeGrassTexture(size = 256, repeat = 32): THREE.CanvasTexture {
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
   // base muted sage (cooler than olive — matches ref_play muted teal-green ground)
-  ctx.fillStyle = '#9db39a';
+  ctx.fillStyle = '#6e7f58';
   ctx.fillRect(0, 0, size, size);
   // seeded pseudo-random blotches (patchy grass)
   let seed = 987654321;
   const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   // low-frequency tonal patches first (large-scale mottling so the ground is not flat)
-  const tones = ['#8aa182', '#a9c1a3', '#7d967a', '#b2c7a9', '#6f8a6d'];
+  const tones = ['#5f7049', '#7d8d64', '#556540', '#8a9a6e', '#4d5c3a'];
   for (let i = 0; i < 70; i++) {
     const x = rand() * size, y = rand() * size, r = 30 + rand() * 90;
     ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
@@ -144,7 +141,7 @@ export function makeGrassTexture(size = 256, repeat = 32): THREE.CanvasTexture {
   ctx.globalAlpha = 0.55;
   for (let i = 0; i < 1600; i++) {
     const x = rand() * size, y = rand() * size;
-    ctx.strokeStyle = rand() < 0.5 ? '#6f8a6d' : '#b2c7a9';
+    ctx.strokeStyle = rand() < 0.5 ? '#556540' : '#8a9a6e';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rand() - 0.5) * 4, y - 2 - rand() * 4); ctx.stroke();
   }
@@ -152,7 +149,7 @@ export function makeGrassTexture(size = 256, repeat = 32): THREE.CanvasTexture {
   for (let yy = 0; yy < size; yy += 2) {
     for (let xx = 0; xx < size; xx += 2) {
       const n = fbm2(xx / size * 6, yy / size * 6, 777);
-      ctx.fillStyle = n > 0.55 ? '#b2c7a9' : (n > 0.45 ? '#9db39a' : '#7d967a');
+      ctx.fillStyle = n > 0.55 ? '#8a9a6e' : (n > 0.45 ? '#6e7f58' : '#556540');
       ctx.globalAlpha = 0.16 + Math.abs(n - 0.5) * 0.45;
       ctx.fillRect(xx, yy, 2, 2);
     }
@@ -165,7 +162,7 @@ export function makeGrassTexture(size = 256, repeat = 32): THREE.CanvasTexture {
   return tex;
 }
 
-// ---- procedural cartoon asphalt texture (road surface, ref_play vibe) ----
+// ---- realistic asphalt texture (dark tarmac + aggregate speckle, photoreal pass) ----
 // A tiled grey noise with clear medium-scale mottling + fine grain + faint
 // cracks, so the road reads as tarmac instead of a flat pastel. Neutral grey
 // (not greenish) with high contrast so it survives AgX tone-mapping. Seeded so
@@ -174,34 +171,34 @@ export function makeAsphaltTexture(size = 256, repeat = 1): THREE.CanvasTexture 
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#7d837e';
+  ctx.fillStyle = '#4a4d50';
   ctx.fillRect(0, 0, size, size);
   let seed = 1357911;
   const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   // large-scale tonal patches (low-frequency variation so the road is not flat)
   for (let i = 0; i < 40; i++) {
-    ctx.fillStyle = rand() < 0.5 ? '#9aa19c' : '#5a625c';
+    ctx.fillStyle = rand() < 0.5 ? '#5a5e61' : '#3c3f42';
     ctx.globalAlpha = 0.22 + rand() * 0.25;
     const x = rand() * size, y = rand() * size, r = 20 + rand() * 70;
     ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.5 + rand() * 0.7), rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
   }
   // medium-scale soft mottling (light/dark patches) — survives mipmap, reads as tarmac
   for (let i = 0; i < 130; i++) {
-    ctx.fillStyle = rand() < 0.5 ? '#c6cdc6' : '#4e564e';
+    ctx.fillStyle = rand() < 0.5 ? '#6a6e70' : '#33363a';
     ctx.globalAlpha = 0.30 + rand() * 0.35;
     const x = rand() * size, y = rand() * size, r = 8 + rand() * 30;
     ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.5 + rand() * 0.7), rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
   }
   // fine speckle grain
   for (let i = 0; i < 4200; i++) {
-    const v = 78 + Math.floor(rand() * 150);
+    const v = 55 + Math.floor(rand() * 130);
     ctx.fillStyle = `rgb(${v},${v + 3},${v})`;
     ctx.globalAlpha = 0.4 + rand() * 0.4;
     ctx.fillRect(rand() * size, rand() * size, 1 + rand() * 2, 1 + rand() * 2);
   }
   // faint crack lines
   ctx.globalAlpha = 0.45;
-  ctx.strokeStyle = '#3f463f';
+  ctx.strokeStyle = '#26292b';
   ctx.lineWidth = 1;
   for (let i = 0; i < 9; i++) {
     ctx.beginPath();
@@ -214,7 +211,7 @@ export function makeAsphaltTexture(size = 256, repeat = 1): THREE.CanvasTexture 
   for (let yy = 0; yy < size; yy += 2) {
     for (let xx = 0; xx < size; xx += 2) {
       const n = fbm2(xx / size * 5, yy / size * 5, 999);
-      ctx.fillStyle = n > 0.55 ? '#9aa19c' : (n > 0.45 ? '#7d837e' : '#5a625c');
+      ctx.fillStyle = n > 0.55 ? '#5a5e61' : (n > 0.45 ? '#4a4d50' : '#3a3d40');
       ctx.globalAlpha = 0.14 + Math.abs(n - 0.5) * 0.38;
       ctx.fillRect(xx, yy, 2, 2);
     }
@@ -224,6 +221,52 @@ export function makeAsphaltTexture(size = 256, repeat = 1): THREE.CanvasTexture 
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---- realistic concrete sidewalk paving texture (photoreal pass) ----
+// Light concrete slabs + grout lines (2m tile -> 1m slabs), mottling, stains.
+export function makeSidewalkTexture(size = 256): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#b2b6ae';
+  ctx.fillRect(0, 0, size, size);
+  let seed = 24681357;
+  const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  // tonal patches (worn concrete variation)
+  for (let i = 0; i < 60; i++) {
+    ctx.fillStyle = rand() < 0.5 ? '#c0c4bb' : '#9ba096';
+    ctx.globalAlpha = 0.18 + rand() * 0.22;
+    const x = rand() * size, y = rand() * size, r = 16 + rand() * 56;
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.5 + rand() * 0.7), rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
+  }
+  // fine grain
+  for (let i = 0; i < 2600; i++) {
+    const v = 150 + Math.floor(rand() * 70);
+    ctx.fillStyle = `rgb(${v},${v + 2},${v - 4})`;
+    ctx.fillRect(rand() * size, rand() * size, 1 + rand() * 2, 1 + rand() * 2);
+  }
+  // slab joints: 2x2 slabs per 2m tile (1m slabs), darker grout
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = '#82867e';
+  ctx.lineWidth = 2;
+  for (const g of [size / 2]) {
+    ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, size); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(size, g); ctx.stroke();
+  }
+  // faint dirt stains
+  for (let i = 0; i < 24; i++) {
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = '#6e7268';
+    const x = rand() * size, y = rand() * size, r = 6 + rand() * 20;
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.6, rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -548,11 +591,12 @@ export function roadWidth(type: string): number {
 }
 
 export function roadColor(type: string): THREE.Color {
-  // realistic asphalt: neutral mid-grey (darker than the old pastel grey-green).
-  // multiplied by the asphalt texture map this reads as tarmac, not a pastel strip.
-  const minor = new THREE.Color('#8f958e');
-  const major = new THREE.Color('#7e847d');
-  const foot = new THREE.Color('#c8d0c4');
+  // photoreal pass: near-neutral light multipliers so the DARKENED asphalt
+  // texture (base #4a4d50) sets the final tarmac tone — old mid-grey vertex
+  // colours washed the road out to a flat pastel strip (the "1D road" look).
+  const minor = new THREE.Color('#c6c9c6');
+  const major = new THREE.Color('#babdb9');
+  const foot = new THREE.Color('#c9cfc2');
   if (['motorway', 'trunk', 'primary', 'secondary'].includes(type)) return major;
   if (['footway', 'path', 'pedestrian', 'cycleway', 'steps'].includes(type)) return foot;
   return minor;
@@ -566,6 +610,7 @@ function addSidewalkStrip(
   colors: number[],
   indices: number[],
   reveals: number[],
+  uvs: number[],
   line: [number, number][],
   roadW: number,
   side: number,
@@ -592,6 +637,10 @@ function addSidewalkStrip(
     colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
     const rv = cum[i] / total;
     reveals.push(rv, rv);
+    // UVs so the paving texture tiles in world space (2m per tile): u along
+    // the road, v across the strip. Curb strips sample a thin v band — fine.
+    const u = cum[i] / 2;
+    uvs.push(u, 0, u, walkW / 2);
   }
   for (let i = 0; i < pts.length - 1; i++) {
     const a = base + i * 2, b = base + i * 2 + 1, c = base + i * 2 + 2, d = base + i * 2 + 3;
@@ -606,62 +655,75 @@ export function buildRoadSidewalkGeometry(roads: Road[]): THREE.BufferGeometry |
   const colors: number[] = [];
   const indices: number[] = [];
   const reveals: number[] = [];
-  const concrete = new THREE.Color('#ccd4c9');
-  const curb = new THREE.Color('#b7c0b5');
+  const uvs: number[] = [];
+  const concrete = new THREE.Color('#dfe3da');
+  const curb = new THREE.Color('#a9ada4');
   const DRIVABLE = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street'];
   for (const r of roads) {
     if (!DRIVABLE.includes(r.type)) continue;
     if (r.line.length < 2) continue;
     const w = roadWidth(r.type);
     // sidewalk strip (1.1m) on each side
-    addSidewalkStrip(positions, colors, indices, reveals, r.line, w, +1, 1.1, concrete);
-    addSidewalkStrip(positions, colors, indices, reveals, r.line, w, -1, 1.1, concrete);
+    addSidewalkStrip(positions, colors, indices, reveals, uvs, r.line, w, +1, 1.1, concrete);
+    addSidewalkStrip(positions, colors, indices, reveals, uvs, r.line, w, -1, 1.1, concrete);
     // thin darker curb line right at the road edge
-    addSidewalkStrip(positions, colors, indices, reveals, r.line, w, +1, 0.18, curb, 0.10);
-    addSidewalkStrip(positions, colors, indices, reveals, r.line, w, -1, 0.18, curb, 0.10);
+    addSidewalkStrip(positions, colors, indices, reveals, uvs, r.line, w, +1, 0.18, curb, 0.10);
+    addSidewalkStrip(positions, colors, indices, reveals, uvs, r.line, w, -1, 0.18, curb, 0.10);
   }
   if (!positions.length) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setAttribute('aReveal', new THREE.Float32BufferAttribute(reveals, 1));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
 }
 
-// White dashed center-line markings along major roads (ref_play.png street look).
+// White dashed center-line markings along major roads.
 export function buildRoadMarksGeometry(roads: Road[]): THREE.BufferGeometry | null {
   const pos: number[] = [];
   const col: number[] = [];
   const rev: number[] = [];
   const idx: number[] = [];
-  const white = new THREE.Color('#f4f6f0');
+  const white = new THREE.Color('#e8ebe2');
   const DASH = 2.6, GAP = 2.6;
+  // painted ribbon quads (real width at any distance) instead of 1px lines
+  const pushQuad = (ax: number, az: number, bx: number, bz: number,
+                      px: number, pz: number, halfW: number, y: number) => {
+    const base = pos.length / 3;
+    pos.push(
+      ax - px * halfW, y, az - pz * halfW,
+      ax + px * halfW, y, az + pz * halfW,
+      bx + px * halfW, y, bz + pz * halfW,
+      bx - px * halfW, y, bz - pz * halfW,
+    );
+    for (let k = 0; k < 4; k++) col.push(white.r, white.g, white.b);
+    for (let k = 0; k < 4; k++) rev.push(1);
+    idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  };
   for (const r of roads) {
     if (!['motorway', 'trunk', 'primary', 'secondary'].includes(r.type)) continue;
     if (r.line.length < 2) continue;
     const w = roadWidth(r.type);
     const pts = r.line.map((p) => new THREE.Vector3(p[0], 0, p[1]));
-    const segs: [THREE.Vector3, THREE.Vector3][] = [];
+    // dashed center line
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
       const segLen = a.distanceTo(b);
+      const dir = b.clone().sub(a).normalize();
+      const perp = new THREE.Vector3(-dir.z, 0, dir.x);
       let t = 0;
       while (t < segLen) {
         const next = Math.min(t + DASH, segLen);
-        segs.push([a.clone().lerp(b, t / segLen), a.clone().lerp(b, next / segLen)]);
+        const s = a.clone().lerp(b, t / segLen);
+        const e = a.clone().lerp(b, next / segLen);
+        pushQuad(s.x, s.z, e.x, e.z, perp.x, perp.z, 0.075, 0.05);
         t = next + GAP;
       }
     }
-    for (const [s, e] of segs) {
-      const base = pos.length / 3;
-      pos.push(s.x, 0.06, s.z, e.x, 0.06, e.z);
-      col.push(white.r, white.g, white.b, white.r, white.g, white.b);
-      rev.push(1, 1);
-      idx.push(base, base + 1);
-    }
-    // solid white edge lines along both sides of the carriageway (real-road look)
+    // solid white edge lines along both sides of the carriageway
     const edgeOff = w / 2 - 0.25;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
@@ -670,11 +732,7 @@ export function buildRoadMarksGeometry(roads: Road[]): THREE.BufferGeometry | nu
       for (const sgn of [1, -1]) {
         const oa = a.clone().add(perp.clone().multiplyScalar(sgn * edgeOff));
         const ob = b.clone().add(perp.clone().multiplyScalar(sgn * edgeOff));
-        const base = pos.length / 3;
-        pos.push(oa.x, 0.055, oa.z, ob.x, 0.055, ob.z);
-        col.push(white.r, white.g, white.b, white.r, white.g, white.b);
-        rev.push(1, 1);
-        idx.push(base, base + 1);
+        pushQuad(oa.x, oa.z, ob.x, ob.z, perp.x, perp.z, 0.06, 0.048);
       }
     }
   }
@@ -684,6 +742,7 @@ export function buildRoadMarksGeometry(roads: Road[]): THREE.BufferGeometry | nu
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setAttribute('aReveal', new THREE.Float32BufferAttribute(rev, 1));
   geo.setIndex(idx);
+  geo.computeVertexNormals();
   return geo;
 }
 

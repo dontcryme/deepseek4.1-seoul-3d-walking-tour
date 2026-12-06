@@ -18,7 +18,7 @@ GS = HERE / "gs"                       # all datasets/outputs
 REPO = HERE.parent.parent          # qwen3.8_FN repo root (tools/gs_pipeline -> repo)
 ENVF = REPO / ".env"
 WORLD = (127.02, 37.495, 127.04, 37.51)   # world bbox W,S,E,N
-FIELDS = "id,sequence,geometry,altitude,computed_camera_azimuth,creator,thumb_2048_url"
+FIELDS = "id,sequence,geometry,altitude,computed_camera_azimuth,creator,thumb_2048_url,captured_at,is_pano"
 
 
 def token() -> str:
@@ -34,63 +34,120 @@ def api(url: str, tok: str):
 
 
 # ---------------------------------------------------------------- fetch
+def seq_images(seq: str, tok: str):
+    """ALL images of one sequence (the lat/lng grid query returns only one
+    'best' image per point, so it samples a sequence ~every 100 m)."""
+    url = "https://graph.mapillary.com/images?" + urllib.parse.urlencode(
+        {"sequence_ids": seq, "fields": FIELDS, "limit": "2000"})
+    d = api(url, tok)
+    data = list(d.get("data", []))
+    while d.get("paging", {}).get("next"):
+        d = api(d["paging"]["next"], tok)
+        data += d.get("data", [])
+    if not data:  # fallback: id list, then one request per image
+        ids = [x["id"] for x in api("https://graph.mapillary.com/image_ids?" + urllib.parse.urlencode(
+            {"sequence_id": seq}), tok).get("data", [])]
+        print(f"images?sequence_ids empty -> per-image fetch of {len(ids)} ids")
+        for i in ids:
+            data.append(api(f"https://graph.mapillary.com/{i}?fields={FIELDS}", tok))
+            time.sleep(0.05)
+    return data
+
+
+def meters(p, q):
+    """equirectangular distance in m between [lng, lat] points."""
+    la = math.radians((p[1] + q[1]) / 2)
+    return math.hypot((q[0] - p[0]) * 111320 * math.cos(la), (q[1] - p[1]) * 110540)
+
+
+def select_run(imgs, max_gap, min_step, max_imgs):
+    """time order -> drop panos and near-duplicates -> split at gaps > max_gap
+    -> keep the longest contiguous run (capped at max_imgs)."""
+    imgs = sorted((f for f in imgs if not f.get("is_pano")), key=lambda f: f.get("captured_at") or 0)
+    kept = []
+    for f in imgs:
+        if kept and meters(kept[-1]["geometry"]["coordinates"], f["geometry"]["coordinates"]) < min_step:
+            continue
+        kept.append(f)
+    runs, cur = [], kept[:1]
+    for p, f in zip(kept, kept[1:]):
+        if meters(p["geometry"]["coordinates"], f["geometry"]["coordinates"]) > max_gap:
+            runs.append(cur); cur = []
+        cur.append(f)
+    if cur:
+        runs.append(cur)
+    runs.sort(key=len, reverse=True)
+    best = runs[0][:max_imgs] if runs else []
+    gaps = sorted(meters(p["geometry"]["coordinates"], f["geometry"]["coordinates"])
+                  for p, f in zip(best, best[1:]))
+    print(f"sequence: {len(imgs)} perspective imgs, {len(kept)} after min-step {min_step} m, "
+          f"{len(runs)} runs (gap > {max_gap} m); longest run {len(runs[0]) if runs else 0}")
+    if gaps:
+        print(f"selected {len(best)} imgs — spacing median {gaps[len(gaps)//2]:.1f} m, max {gaps[-1]:.1f} m")
+    return best
+
+
 def cmd_fetch(a):
     tok = token()
-    # 100m radial grid over world bbox; --seq filters to that sequence if present
-    W, S, E, N = WORLD
-    lat = S; pts = []
-    while lat <= N:
-        lng = W
-        while lng <= E:
-            pts.append((lat, lng)); lng += 0.0011
-        lat += 0.0009
-    by_id, seq_of, calls = {}, {}, 0
-    for la, ln in pts:
-        d = api("https://graph.mapillary.com/images?" + urllib.parse.urlencode(
-            {"lat": f"{la:.6f}", "lng": f"{ln:.6f}", "limit": "100", "fields": FIELDS}), tok)
-        calls += 1
-        for f in d.get("data", []):
-            by_id[f["id"]] = f
-            s = f.get("sequence")
-            if s: seq_of.setdefault(s, set()).add(f["id"])
-        best = max(seq_of, key=lambda s: len(seq_of[s])) if seq_of else None
-        if best and len(seq_of[best]) >= a.min_imgs:
-            print(f"[grid {calls}] seq {best}: {len(seq_of[best])} imgs — target reached")
-            break
-        time.sleep(0.25)
-        if calls >= a.max_calls:
-            break
-    if not seq_of:
-        sys.exit("no coverage found")
-    seq = a.seq if a.seq and a.seq != "auto" else max(seq_of, key=lambda s: len(seq_of[s]))
-    ids = [i for i in by_id if by_id[i].get("sequence") == seq]
+    target = a.seq if a.seq and a.seq != "auto" else None
+    if target:
+        seq = target   # explicit sequence: no grid sweep needed
+    else:
+        # 100m radial grid over world bbox — only to DISCOVER sequence ids
+        W, S, E, N = WORLD
+        lat = S; pts = []
+        while lat <= N:
+            lng = W
+            while lng <= E:
+                pts.append((lat, lng)); lng += 0.0011
+            lat += 0.0009
+        seq_of, calls = {}, 0
+        for la, ln in pts:
+            d = api("https://graph.mapillary.com/images?" + urllib.parse.urlencode(
+                {"lat": f"{la:.6f}", "lng": f"{ln:.6f}", "limit": "100", "fields": "id,sequence"}), tok)
+            calls += 1
+            for f in d.get("data", []):
+                s = f.get("sequence")
+                if s: seq_of.setdefault(s, set()).add(f["id"])
+            best = max(seq_of, key=lambda s: len(seq_of[s])) if seq_of else None
+            if best and len(seq_of[best]) >= a.min_imgs:
+                print(f"[grid {calls}] seq {best}: {len(seq_of[best])} grid hits — target reached")
+                break
+            time.sleep(0.25)
+            if calls >= a.max_calls:
+                break
+        if not seq_of:
+            sys.exit("no coverage found")
+        seq = max(seq_of, key=lambda s: len(seq_of[s]))
+    sel = select_run(seq_images(seq, tok), a.max_gap, a.min_step, a.max_imgs)
+    if len(sel) < a.min_imgs:
+        sys.exit(f"sequence {seq}: longest dense run only {len(sel)} imgs (< --min-imgs {a.min_imgs}) "
+                 f"— try --max-gap larger or another sequence")
     out = GS / seq
+    if (out / "database.sqlite").exists() or any((out / "images").glob("*.jpg")):
+        sys.exit(f"{out} already has images/database from an older fetch — move it away first:\n"
+                 f"  mv {out} {out}.old")
     (out / "images").mkdir(parents=True, exist_ok=True)
     (out / "seq_index.json").write_text(json.dumps(
-        [[seq, by_id[i]["geometry"]["coordinates"][1], by_id[i]["geometry"]["coordinates"][0]] for i in ids]))
-    # path order: nearest-neighbour walk
-    c = {i: by_id[i]["geometry"]["coordinates"] for i in ids}
-    order, cur = [], ids[0]
-    rest = set(ids)
-    while rest:
-        nx = min(rest, key=lambda j: (c[j][0]-c[cur][0])**2 + (c[j][1]-c[cur][1])**2)
-        order.append(nx); rest.discard(nx); cur = nx
+        [[seq, f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]] for f in sel]))
     poses = {}
-    for k, i in enumerate(order):
+    for k, f in enumerate(sel):   # file order = capture-time order (sequential_matcher relies on it)
+        i = f["id"]
         fp = out / "images" / f"{k:04d}_{i}.jpg"
         if not fp.exists():
-            u = by_id[i]["thumb_2048_url"]
+            u = f.get("thumb_2048_url")
             if not u:
                 print("no thumb_2048 for", i); continue
             tmp = fp.with_suffix(".part")
             urllib.request.urlretrieve(u, tmp)
             tmp.rename(fp)
-        g = by_id[i]["geometry"]["coordinates"]
-        poses[f"{k:04d}_{i}.jpg"] = {"id": i, "lng": g[0], "lat": g[1],
-                                     "alt": by_id[i].get("altitude"),
-                                     "azimuth": by_id[i].get("computed_camera_azimuth"),
-                                     "creator": by_id[i].get("creator", {}).get("username")}
-        print(f"[{k+1}/{len(order)}]", i, round(g[1], 5), round(g[0], 5))
+        g = f["geometry"]["coordinates"]
+        poses[fp.name] = {"id": i, "lng": g[0], "lat": g[1],
+                          "alt": f.get("altitude"),
+                          "azimuth": f.get("computed_camera_azimuth"),
+                          "captured_at": f.get("captured_at"),
+                          "creator": (f.get("creator") or {}).get("username")}
+        print(f"[{k+1}/{len(sel)}]", i, round(g[1], 5), round(g[0], 5))
     (out / "poses.json").write_text(json.dumps(poses, indent=1))
     print(f"SEQ={seq} images={len(poses)} -> {out/'images'}")
     print("NEXT: python3 pipeline.py colmap --seq", seq)
@@ -322,6 +379,9 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch"); f.add_argument("--seq", default="auto")
     f.add_argument("--min-imgs", type=int, default=60); f.add_argument("--max-calls", type=int, default=260)
+    f.add_argument("--max-gap", type=float, default=8.0, help="split sequence where consecutive imgs are > this many m apart")
+    f.add_argument("--min-step", type=float, default=0.5, help="drop imgs closer than this to the previous kept one (stationary dupes)")
+    f.add_argument("--max-imgs", type=int, default=250, help="cap per run (exhaustive matching is O(n^2))")
     c = sub.add_parser("colmap"); c.add_argument("--seq", required=True); c.add_argument("--force", action="store_true")
     t = sub.add_parser("train"); t.add_argument("--seq", required=True); t.add_argument("--iters", type=int, default=20000)
     k = sub.add_parser("package"); k.add_argument("--seq", required=True)

@@ -49,3 +49,6 @@ public/gaussians/*.bak-identity
 
 # Mapillary raw thumb cache (regenerable; see scripts/fetch_mapillary_photos.py)
 tools/mapillary_cache/
+
+# Sequence survey sample thumbs (regenerable; see tools/gs_pipeline/survey_sequences.py)
+tools/gs_pipeline/survey_samples/

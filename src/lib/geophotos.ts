@@ -1,6 +1,11 @@
 // Geo-referenced street photos (SWM-style RAG reference layer, web adaptation).
-// Data produced by scripts/fetch_geophotos.py -> src/data/geophotos.json.
+// Two sources, merged for the facade-decal layer (T1, docs/SWM_PHOTOREAL_FEASIBILITY.md):
+//   - Mapillary street view (scripts/fetch_mapillary_photos.py -> mapillary_photos.json):
+//     geo-accurate real Seoul street captures, quality-filtered, CC-BY 2.0 — PRIORITY
+//   - Openverse CC photos (scripts/fetch_geophotos.py -> geophotos.json): approximate
+//     anchors, fills buildings Mapillary does not cover
 import raw from '../data/geophotos.json';
+import rawMap from '../data/mapillary_photos.json';
 
 export interface GeoPhoto {
   id: string;
@@ -16,6 +21,10 @@ export interface GeoPhoto {
   license: string;
   provider: string;
   source_url: string;
+  // Mapillary-only enrichment (optional; absent on Openverse records)
+  sequence?: string | null;
+  building?: string | null;   // nearest named building (<=90 m), for HUD labels
+  heading?: number | null;    // compass bearing to nearest sequence neighbour (0=+z/north)
 }
 
 interface GeoPhotoIndex {
@@ -27,7 +36,12 @@ interface GeoPhotoIndex {
 }
 
 const idx: GeoPhotoIndex = raw as unknown as GeoPhotoIndex;
+const mapIdx: GeoPhotoIndex = rawMap as unknown as GeoPhotoIndex;
 export const geoPhotos: GeoPhoto[] = idx.photos ?? [];
+export const mapillaryPhotos: GeoPhoto[] = mapIdx.photos ?? [];
+// Merged list for the street-reference layer: Mapillary first (geo-accurate
+// real street captures take priority on contested buildings), Openverse fills.
+export const streetPhotos: GeoPhoto[] = [...mapillaryPhotos, ...geoPhotos];
 
 // local meters -> WGS84 (inverse of extract_osm.py projection)
 export function xyToLatLon(x: number, z: number): [number, number] {
@@ -37,8 +51,9 @@ export function xyToLatLon(x: number, z: number): [number, number] {
 }
 
 // nearest-k by planar distance (k <= 50, n small: linear scan is fine)
+// uses the merged streetPhotos list (Mapillary priority)
 export function nearestPhotos(x: number, z: number, k = 3, maxDist = 140): GeoPhoto[] {
-  const scored = geoPhotos
+  const scored = streetPhotos
     .map((p) => ({ p, d: Math.hypot(p.x - x, p.z - z) }))
     .filter((e) => e.d <= maxDist)
     .sort((a, b) => a.d - b.d);
@@ -52,5 +67,5 @@ export function photoFacing(x: number, z: number): number {
 }
 
 if (typeof window !== 'undefined') {
-  (window as unknown as { __geophotos: GeoPhoto[] }).__geophotos = geoPhotos;
+  (window as unknown as { __geophotos: GeoPhoto[] }).__geophotos = streetPhotos;
 }

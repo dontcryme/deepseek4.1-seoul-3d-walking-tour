@@ -15,10 +15,13 @@
 // so the decal floats 0.05 m clear: no z-fighting, reads as mounted.
 //
 // Credits: CC-BY attribution stays in the HUD StreetRefPanel (unchanged).
+// Photo sources (T1, 2026-12-06): Mapillary street view (geo-accurate real Seoul
+// captures, quality-filtered, CC-BY 2.0) take priority; Openverse CC photos fill
+// buildings Mapillary does not cover. See docs/SWM_PHOTOREAL_FEASIBILITY.md.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { geoPhotos, type GeoPhoto } from '../lib/geophotos';
+import { streetPhotos, type GeoPhoto } from '../lib/geophotos';
 import { playerState } from '../lib/playerState';
 import { useStore } from '../store';
 import { world } from './City';
@@ -90,10 +93,15 @@ function computeDecals(): Decal[] {
   const out: Decal[] = [];
   const used = new Set<number>();
   const perBuilding = new Map<number, number>();
-  // deterministic order: anchor cell, then id → identical assignment every run
-  const photos = [...geoPhotos].sort(
-    (a, b) => a.x - b.x || a.z - b.z || a.id.localeCompare(b.id),
-  );
+  // deterministic order: Mapillary source first (wins contested buildings),
+  // then position/id within each source → identical assignment every run
+  const byPos = (a: GeoPhoto, b: GeoPhoto) =>
+    a.x - b.x || a.z - b.z || a.id.localeCompare(b.id);
+  const photos = [...streetPhotos].sort((a, b) => {
+    const am = a.provider === 'Mapillary' ? 0 : 1;
+    const bm = b.provider === 'Mapillary' ? 0 : 1;
+    return am - bm || byPos(a, b);
+  });
   for (const p of photos) {
     // greedy: nearest building not yet used by an earlier photo of this set
     let bi = -1, bproj: ReturnType<typeof projectToBuilding> = null;
@@ -110,6 +118,10 @@ function computeDecals(): Decal[] {
     const i = bi >= 0 ? bi : fbI;
     const proj = bi >= 0 ? bproj : fbProj;
     if (i < 0 || !proj || proj.len < 5 || proj.d > ASSIGN_MAX) continue;
+    // dense street sequences put many photos on one street — cap 2 decals per
+    // building (the t=0.26/0.74 slots) so facades never get stacked/overlapping
+    // photo quads (same-plane transparency artifacts).
+    if ((perBuilding.get(i) ?? 0) >= 2) continue;
     used.add(i);
     const b = buildings[i];
     const cnt = perBuilding.get(i) ?? 0;

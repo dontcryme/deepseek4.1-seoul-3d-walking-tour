@@ -46,3 +46,6 @@ tools/gs_pipeline/*.deb
 gs_batch.done
 public/gaussians/*.bak-identity
 *.done
+
+# Mapillary raw thumb cache (regenerable; see scripts/fetch_mapillary_photos.py)
+tools/mapillary_cache/

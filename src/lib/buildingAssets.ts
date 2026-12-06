@@ -1,5 +1,14 @@
 import type { Building } from '../types';
 
+// ---- photoreal pass 3 (2026-12-06): Crayon diorama assets OFF ----
+// The flat bright TINT colours (mint/coral/apricot) + chunky stylized geometry
+// clashed with the SWM-style photoreal goal — user screenshots showed the mint
+// 'sageworks-offices' boxes dominating the streetscape. With this false, every
+// building renders through the extruded triplanar-concrete pipeline and doors
+// take the polygon-facade path (flush against the rendered wall). Flip to true
+// to restore the landmark models.
+export const ASSETS_ENABLED = false;
+
 // ---- Crayon "City Architecture" CC0 assets (public/models/buildings/*.glb) ----
 // Each asset is a multi-mesh, flat-coloured diorama (no image textures) with baked
 // ground/paving meshes. We only use the building meshes (ground meshes are stripped
@@ -102,6 +111,7 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 export function matchBuildingAsset(b: Building): AssetPlacement | null {
+  if (!ASSETS_ENABLED) return null;
   const name = b.name;
   if (!name) return null;
   const low = name.toLowerCase();

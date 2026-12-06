@@ -162,6 +162,61 @@ export function makeGrassTexture(size = 256, repeat = 32): THREE.CanvasTexture {
   return tex;
 }
 
+// ---- urban ground texture (worn pavement/dirt, photoreal pass 3, 2026-12-06) ----
+// Replaces the old saturated-lawn base ground: in a dense city the ground
+// between road ribbons and building lots is worn pavement/dirt, not grass
+// (user screenshots: mottled green plane read as non-photoreal). Warm grey
+// with large tonal patches + mid mottling + fine grain + faint slab joints.
+// Seeded so app and verification harness render identical ground.
+export function makeUrbanGroundTexture(size = 512, repeat = 140): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#8a8477';
+  ctx.fillRect(0, 0, size, size);
+  let seed = 246813579;
+  const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const tones = ['#7d7869', '#948d7c', '#6f6a5e', '#8f8a7d', '#797568', '#9a927f', '#736e60'];
+  // large tonal patches (worn pavement vs dirt vs old concrete)
+  for (let i = 0; i < 80; i++) {
+    const x = rand() * size, y = rand() * size, r = size * (0.06 + rand() * 0.18);
+    ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+    ctx.globalAlpha = 0.14 + rand() * 0.20;
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.5 + rand() * 0.7), rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
+  }
+  // medium-scale mottling
+  for (let i = 0; i < 700; i++) {
+    const x = rand() * size, y = rand() * size, r = 2 + rand() * 8;
+    ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+    ctx.globalAlpha = 0.16 + rand() * 0.24;
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.5 + rand()), rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
+  }
+  // faint pavement slab joints (4x4 grid per tile → ~4.3m slabs at repeat 140)
+  ctx.globalAlpha = 0.26;
+  ctx.strokeStyle = '#5d5849';
+  ctx.lineWidth = 1.4;
+  for (let i = 1; i < 4; i++) {
+    const p = (size * i) / 4;
+    ctx.beginPath(); ctx.moveTo(p + (rand() - 0.5) * 5, 0); ctx.lineTo(p + (rand() - 0.5) * 5, size); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p + (rand() - 0.5) * 5); ctx.lineTo(size, p + (rand() - 0.5) * 5); ctx.stroke();
+  }
+  // fine grain speckle
+  ctx.globalAlpha = 1;
+  const img = ctx.getImageData(0, 0, size, size);
+  const dta = img.data;
+  for (let i = 0; i < dta.length; i += 4) {
+    const n = (rand() - 0.5) * 16;
+    dta[i] += n; dta[i + 1] += n; dta[i + 2] += n;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex2 = new THREE.CanvasTexture(c);
+  tex2.wrapS = tex2.wrapT = THREE.RepeatWrapping;
+  tex2.repeat.set(repeat, repeat);
+  tex2.colorSpace = THREE.SRGBColorSpace;
+  tex2.anisotropy = 4;
+  return tex2;
+}
+
 // ---- realistic asphalt texture (dark tarmac + aggregate speckle, photoreal pass) ----
 // A tiled grey noise with clear medium-scale mottling + fine grain + faint
 // cracks, so the road reads as tarmac instead of a flat pastel. Neutral grey

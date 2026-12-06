@@ -35,9 +35,14 @@ export const enterableState: {
 // road / into a neighbour. This places every door on the real footprint boundary.
 // Place a door on an extruded (non-asset) building: find the footprint polygon edge
 // whose outward normal best faces the city centre (the direction the player approaches
-// from) and put the door at that edge's midpoint, offset proud of the facade. The
-// extruded prism's wall (above the 0.35m bevel) sits at the polygon boundary, so offset
-// 0.4m clears the bevel base and reads as a storefront on the 1st-floor wall.
+// from) and put the door at that edge's midpoint, offset proud of the facade.
+// MEASURED (node + three r187, identical extrude params): the bevel EXPANDS the visible
+// wall 0.35 m OUTSIDE the polygon boundary — the bottom flare ring (y=-0.35) sits at the
+// boundary underground, and the body wall runs at boundary+0.35 from y=0 up (true parallel
+// offset, verified at 90° corners; concave corners vary slightly). The door panel is 0.06 m
+// deep centred on doorX/Z, so off=0.36 embeds its back 0.02 m INTO the wall: flush contact,
+// no floating gap, no z-fighting (user fix 2026-12-06: doors must read as the 1st-floor
+// entrance, not a separate object standing off the facade).
 function placeDoorOnPolygon(
   poly: [number, number][], cx: number, cz: number, ccx: number, ccz: number,
 ): { doorX: number; doorZ: number; doorAngle: number; w: number } | null {
@@ -58,7 +63,7 @@ function placeDoorOnPolygon(
     if (dot > bestDot) { bestDot = dot; best = { mx, mz, nx, nz, w: Math.hypot(x2 - x1, z2 - z1) }; }
   }
   if (!best) return null;
-  const off = 0.4;
+  const off = 0.36; // wall surface = boundary + 0.35 (bevel expansion); panel back = off - 0.03 → embedded 0.02
   return {
     doorX: best.mx + best.nx * off,
     doorZ: best.mz + best.nz * off,

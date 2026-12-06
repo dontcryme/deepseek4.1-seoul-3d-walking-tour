@@ -4,7 +4,7 @@ import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import worldJson from '../data/seoul_world.json';
 import type { WorldData } from '../types';
-import { buildBuildingGeometry, buildRoadGeometry, buildRoadMarksGeometry, buildRoadSidewalkGeometry, buildCrosswalkGeometry, buildBuildingWindowsGeometry, CollisionGrid, makeGrassTexture, makeAsphaltTexture, makeSidewalkTexture, filterBuildingsOffRoads } from '../lib/geo';
+import { buildBuildingGeometry, buildRoadGeometry, buildRoadMarksGeometry, buildRoadSidewalkGeometry, buildCrosswalkGeometry, buildBuildingWindowsGeometry, CollisionGrid, makeUrbanGroundTexture, makeAsphaltTexture, makeSidewalkTexture, filterBuildingsOffRoads } from '../lib/geo';
 import { pickTreeSpots, buildTreeField } from '../lib/trees';
 import { pickGrassSpots, buildGrassField } from '../lib/grass';
 import { buildBuildingLabelGroup } from '../lib/labels';
@@ -180,7 +180,7 @@ export function City() {
   const grassField = useMemo(() => buildGrassField(pickGrassSpots(world.buildings, world.roads)), []);
   useFrame(() => { if (treeField) treeField.update(performance.now() / 1000); });
   useFrame(() => { if (grassField) grassField.update(performance.now() / 1000); });
-  const grassTex = useMemo(() => makeGrassTexture(256, 140), []);
+  const groundTex = useMemo(() => makeUrbanGroundTexture(512, 140), []);
   const asphaltTex = useMemo(() => makeAsphaltTexture(256, 1), []);
   const destination = useStore((s) => s.destination);
   const phase = useStore((s) => s.phase);
@@ -220,10 +220,12 @@ export function City() {
 
   return (
     <>
-      {/* ground: realistic muted grass (texture sets the tone) */}
+      {/* ground: worn urban pavement/dirt (photoreal pass 3 — the old saturated
+          lawn plane read as non-photoreal in user screenshots; 3D grass tufts
+          from grassField still provide planted greenery at park spots) */}
       <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow>
         <planeGeometry args={[2400, 2400]} />
-        <meshStandardMaterial map={grassTex} roughness={1} />
+        <meshStandardMaterial map={groundTex} roughness={1} />
       </mesh>
 
       {/* roads: dark tarmac + painted markings + paved sidewalk/curb border */}
@@ -246,8 +248,12 @@ export function City() {
         <mesh geometry={windowsGeo} material={windowMat} name="buildingWindows" receiveShadow />
       )}
 
-      {/* Crayon City Architecture buildings (instanced, replaces matched named buildings) */}
-      <BuildingAssets placements={assetPlacements} />
+      {/* Crayon City Architecture buildings — DISABLED in photoreal pass 3:
+          flat bright tints + chunky stylized geometry clashed with the
+          SWM-style goal (and their ledge-inflated bounds made GLB doors float
+          off the facade). ASSETS_ENABLED=false routes every building through
+          the extruded triplanar-concrete pipeline; flip the flag to restore. */}
+      {assetPlacements.length > 0 && <BuildingAssets placements={assetPlacements} />}
 
       {/* trees */}
       {treeField && (

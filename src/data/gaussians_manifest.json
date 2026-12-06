@@ -1,4 +1,4 @@
 {
-  "_comment": "3DGS sequences to load, in order. Each entry must exist at public/gaussians/<seq>.ply + <seq>.meta.json (produced by tools/gs_pipeline/pipeline.py package). Append a seq after packaging a new corridor.",
-  "sequences": ["NdVtaSQGuOWCZcUe8H79Ts"]
+  "_comment": "3DGS sequences to load, in order. Each entry must exist at public/gaussians/<seq>.ply + <seq>.meta.json (produced by tools/gs_pipeline/pipeline.py package). Append a seq after packaging a new corridor. | 2026-12-06: NdVtaSQ (east) REMOVED — degenerate blob model (PCA aspect 1.1:1, log_scale p50 -0.09 => ~1-unit splats) AND transform_enu.py log-scale bug (wrote raw into log field => exp(730)=inf giant blobs). Its meta/dataparser inputs are lost, so it needs a full retrain. West corridor e3spmhqnqda4452rv8w8kt is pending (chain armed, uses the fixed transform).",
+  "sequences": []
 }

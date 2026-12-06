@@ -96,28 +96,31 @@ def main():
 
     xyz = raw[:, ix['x']:ix['x'] + 3]
     op = raw[:, ix['opacity']]
-    sc = raw[:, ix['scale_0']:ix['scale_0'] + 3]
+    sc_log = raw[:, ix['scale_0']:ix['scale_0'] + 3].astype(np.float64)  # PLY stores LOG scale
     rot = raw[:, ix['rot_0']:ix['rot_0'] + 4]
     fdc = raw[:, ix['f_dc_0']:ix['f_dc_0'] + 3]
     frst = raw[:, ix['f_rest_0']:ix['f_rest_0'] + 45]
 
     # positions: enu = k * ns @ O.T
     enu = k * (xyz @ O.T)
-    # sigma meters
-    sc_new = sc * k
+    # scale: PLY field = log(sigma_ns). raw meters = exp(log) * |k|.
+    # (2026-12-06 fix: old code did sc*k then wrote sqrt(eig) raw back into the
+    #  log-scale field -> viewer computed exp(730)=inf -> giant invisible blobs.)
+    sc_raw_m = np.exp(sc_log) * abs(k)
 
     # covariance transform with reflection support:
     # Sigma = Rq^T diag(s^2) Rq  (PLY convention: rot is the splat->world rotation)
     out_rot = np.zeros((n, 4), dtype=np.float64)
+    sc_log_out = np.zeros((n, 3), dtype=np.float64)
     for i in range(n):
         Rq = qmat(rot[i])
-        D = np.diag(sc_new[i] ** 2)
+        D = np.diag(sc_raw_m[i] ** 2)
         cov = Rq.T @ D @ Rq
         cov = O @ cov @ O.T
         w, V = np.linalg.eigh((cov + cov.T) / 2)
         w = np.clip(w, 1e-12, None)
         out_rot[i] = mat2quat(V.T)
-        sc_new[i] = np.sqrt(w)
+        sc_log_out[i] = 0.5 * np.log(w)  # write back as LOG scale (PLY convention)
 
     # f_rest: layout coef-major (15 x 3ch). l=1 band = coef idx 1..3 -> rotate rows by O
     fr = frst.reshape(n, 15, 3).astype(np.float64)
@@ -125,11 +128,11 @@ def main():
 
     new = raw.astype(np.float64)
     new[:, ix['x']:ix['x'] + 3] = enu
-    new[:, ix['scale_0']:ix['scale_0'] + 3] = sc_new
+    new[:, ix['scale_0']:ix['scale_0'] + 3] = sc_log_out
     new[:, ix['rot_0']:ix['rot_0'] + 4] = out_rot
     new[:, ix['f_rest_0']:ix['f_rest_0'] + 45] = fr.reshape(n, 45)
 
-    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)
     with open(a.out, 'wb') as g:
         g.write(b''.join(hdr))
         g.write(new.astype('<f4').tobytes())
@@ -141,6 +144,15 @@ def main():
     print(f'ENU extents: x[{enu[:,0].min():.1f},{enu[:,0].max():.1f}] '
           f'y[{enu[:,1].min():.1f},{enu[:,1].max():.1f}] z[{enu[:,2].min():.1f},{enu[:,2].max():.1f}] m')
     print(f'z ground percentiles (opacity>0.2): p1={np.percentile(u,1):.2f} p5={np.percentile(u,5):.2f} p50={np.percentile(u,50):.2f} m')
+    # splat-size sanity (output scale is LOG meters): a healthy street model has
+    # median splat ~0.02-0.5 m; >2 m median means a collapsed/blob model.
+    spl_m = np.exp(sc_log_out[:, 0])
+    med, p90 = float(np.median(spl_m)), float(np.percentile(spl_m, 90))
+    print(f'splat size (m): median={med:.3f} p90={p90:.3f}')
+    if med > 2.0:
+        print(f'CHAIN_WARN: median splat {med:.1f} m > 2 m — degenerate/blob model, do not ship')
+    xy = float(max(np.ptp(enu[:,0]), np.ptp(enu[:,1])))
+    print(f'xy span={xy:.0f} m z span={float(np.ptp(enu[:,2])):.0f} m')
     print(f'wrote {a.out} ({os.path.getsize(a.out)} bytes)')
 
     meta_out = dict(meta)

@@ -195,7 +195,8 @@ function FacadePhoto({ decal, tex }: { decal: Decal; tex: THREE.Texture }) {
 }
 
 export function StreetReference() {
-  const enabled = useStore((s) => s.refPhotos);
+  // world photo quads — gated by worldDecals (default OFF; see store.ts note)
+  const enabled = useStore((s) => s.worldDecals);
   const decals = useMemo(() => (enabled ? computeDecals() : []), [enabled]);
   const [active, setActive] = useState<{ decal: Decal; tex: THREE.Texture }[]>([]);
   const failedRef = useRef<Set<string>>(new Set());

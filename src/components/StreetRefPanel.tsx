@@ -8,6 +8,8 @@ import { nearestPhotos, type GeoPhoto } from '../lib/geophotos';
 export function StreetRefPanel() {
   const enabled = useStore((s) => s.refPhotos);
   const toggle = useStore((s) => s.toggleRefPhotos);
+  const worldDecals = useStore((s) => s.worldDecals);
+  const toggleWorld = useStore((s) => s.toggleWorldDecals);
   const [items, setItems] = useState<GeoPhoto[]>([]);
 
   useEffect(() => {
@@ -24,10 +26,17 @@ export function StreetRefPanel() {
         <span className="streetref-title">실사 거리 참조 · Street RAG</span>
         <button
           className="streetref-toggle"
-          onClick={(e) => { e.stopPropagation(); toggle(); }}
-          title="실사 사진 레이어 켜기/끄기"
+          onClick={(e) => { e.stopPropagation(); toggleWorld(); }}
+          title="건물면 사진 데칼 켜기/끄기 (기본 OFF — 스트리트 사진 스티커 룩, 2026-12-06)"
         >
-          {enabled ? 'ON' : 'OFF'}
+          데칼 {worldDecals ? 'ON' : 'OFF'}
+        </button>
+        <button
+          className="streetref-toggle"
+          onClick={(e) => { e.stopPropagation(); toggle(); }}
+          title="실사 사진 패널 켜기/끄기"
+        >
+          패널 {enabled ? 'ON' : 'OFF'}
         </button>
       </div>
       {enabled && (

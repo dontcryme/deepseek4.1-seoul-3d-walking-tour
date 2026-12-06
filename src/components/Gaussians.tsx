@@ -108,7 +108,10 @@ export default function Gaussians({
         group.matrixWorldNeedsUpdate = true;
 
         const viewer = new SPLAT.DropInViewer({
-          maxSplats: 300000,
+          // 2026-12-06: raised 300k→700k — cb2y2q export was 611k splats; a
+          // silently truncated corridor loses whole street sections. Desktop
+          // GPU handles 700k; revisit if the visual pass shows frame drops.
+          maxSplats: 700000,
           showProgress: false,
           // SAB workers need crossOriginIsolated (COOP/COEP). Copy-mode postMessage works
           // everywhere, at the cost of a slower sort — kills the DataCloneError worker crash.

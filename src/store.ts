@@ -30,9 +30,14 @@ interface WorldState {
   visited: number;
   setDestination: (d: Destination) => void;
   markVisited: () => void;
-  // SWM-style street-photo reference layer (world billboards + HUD credits)
+  // SWM-style street-photo reference layer: refPhotos = HUD panel + credits,
+  // worldDecals = in-world photo quads on facades (default OFF 2026-12-06:
+  // free-roam review showed flat street-photo stickers read as broken —
+  // wrong3.png 2/10; panel carries the reference experience instead)
   refPhotos: boolean;
   toggleRefPhotos: () => void;
+  worldDecals: boolean;
+  toggleWorldDecals: () => void;
 }
 
 export const PALETTE = {
@@ -69,9 +74,11 @@ export const useStore = create<WorldState>((set) => ({
   visited: 0,
   setDestination: (d) => set({ destination: d }),
   markVisited: () => set((s) => ({ visited: s.visited + 1, destination: null })),
-  // SWM-style street-photo reference layer (world billboards + HUD credits)
+  // SWM-style street-photo reference layer (HUD panel ON; world decals OFF by default)
   refPhotos: true,
   toggleRefPhotos: () => set((s) => ({ refPhotos: !s.refPhotos })),
+  worldDecals: false,
+  toggleWorldDecals: () => set((s) => ({ worldDecals: !s.worldDecals })),
 }));
 
 // expose for headless browser verification of color/shape customization

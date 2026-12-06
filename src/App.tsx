@@ -13,6 +13,7 @@ import { NPCs } from './components/NPCs';
 import { Cars } from './components/Cars';
 import { StreetReference } from './components/StreetReference';
 import Gaussians from './components/Gaussians';
+import gsManifest from './data/gaussians_manifest.json';
 import CartoonSky from './components/CartoonSky';
 import { TourLogic } from './lib/tour';
 import { HUD } from './components/HUD';
@@ -103,7 +104,9 @@ export default function App() {
           <Weather />
           <PostFXSync grade={grade} aerial={aerial} />
           <City />
-          {!skipGaussians && <Gaussians />}
+          {!skipGaussians && (gsManifest.sequences as string[]).map((s) => (
+            <Gaussians key={s} seq={s} />
+          ))}
           <Player />
           <Doors />
           <Cars />

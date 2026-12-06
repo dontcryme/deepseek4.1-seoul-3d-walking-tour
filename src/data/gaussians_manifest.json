@@ -1,0 +1,4 @@
+{
+  "_comment": "3DGS sequences to load, in order. Each entry must exist at public/gaussians/<seq>.ply + <seq>.meta.json (produced by tools/gs_pipeline/pipeline.py package). Append a seq after packaging a new corridor.",
+  "sequences": ["NdVtaSQGuOWCZcUe8H79Ts"]
+}

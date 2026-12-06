@@ -117,7 +117,15 @@ export default function Gaussians({
         viewer.name = 'splats';
         group.add(viewer);
         (window as unknown as Record<string, unknown>).__GS = { seq, meta: m, viewer };
-        (window as unknown as Record<string, unknown>).__GS_CREDITS__ = m.credits ?? [];
+        // multi-seq registry (T2): every packaged corridor keys into __GS_ALL
+        const all = ((window as unknown as Record<string, unknown>).__GS_ALL ??= {}) as Record<string, unknown>;
+        all[seq] = { seq, meta: m, viewer };
+        // credits accumulate across sequences (dedupe by url) — HUD/QA reads the union
+        type Cred = { creator: string; license: string; url: string };
+        const prevC = ((window as unknown as Record<string, unknown>).__GS_CREDITS__ ?? []) as Cred[];
+        const credList = [...prevC, ...(m.credits ?? [])].filter(
+          (c, i, arr) => arr.findIndex((x) => x.url === c.url) === i);
+        (window as unknown as Record<string, unknown>).__GS_CREDITS__ = credList;
         viewer
           .addSplatScene(m.ply, { showProgress: false })
           .then(() => {

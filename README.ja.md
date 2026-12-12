@@ -2,6 +2,8 @@
 
 [English](README.md) · [한국어](README.ko.md) · **日本語**
 
+> **注意(2026-12-12)**: このページは初期ビルド時点(DeepSeek 4.1 Flash 1017, 2026-11-22)の内容を反映しています。フォトリアル化の改良期(qwen4-35b-a3b-q5, 2026-11-29～12-09)を含む作業履歴全体は [English](README.md) / [한국어](README.ko.md) を参照してください。
+
 ![実測座標のソウルを歩く](screenshots/02_street_walk.png)
 
 江南〜駅三一帯を歩く**実測座標 3D ソウル市街ツアー**。道路・建物・POI はすべて実データの OpenStreetMap 準拠 — 建物 1,695、道路 892、POI 2,142。React + Three.js でブラウザ動作します。

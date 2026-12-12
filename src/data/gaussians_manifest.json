@@ -1,4 +1,6 @@
 {
-  "_comment": "3DGS sequences to load, in order. Each entry must exist at public/gaussians/<seq>.ply + <seq>.meta.json (produced by tools/gs_pipeline/pipeline.py package). Append a seq after packaging a new corridor. | 2026-12-06: NdVtaSQ (east) REMOVED — degenerate blob model (PCA aspect 1.1:1, log_scale p50 -0.09 => ~1-unit splats) AND transform_enu.py log-scale bug (wrote raw into log field => exp(730)=inf giant blobs). Its meta/dataparser inputs are lost, so it needs a full retrain. West corridor e3spmhqnqda4452rv8w8kt is pending (chain armed, uses the fixed transform).",
-  "sequences": []
+  "_comment": "3DGS sequences to load, in order. Each entry must exist at public/gaussians/<seq>.ply + <seq>.meta.json (produced by tools/gs_pipeline/pipeline.py package). Append a seq after packaging a new corridor. | 2026-12-06: NdVtaSQ (east) REMOVED — degenerate blob model (PCA aspect 1.1:1, log_scale p50 -0.09 => ~1-unit splats) AND transform_enu.py log-scale bug (wrote raw into log field => exp(730)=inf giant blobs). Its meta/dataparser inputs are lost, so it needs a full retrain. | 2026-12-06: e3spmhqnqda4452rv8w8kt (west) chain CHAIN_FAILed the geometry sanity gate (z span 2153 m: 184k opaque junk splats up to 2.2 km from the camera path, mostly underground). Shipped instead via tools/gs_pipeline/clip_splats.py --meters 80: 393,800/699,963 splats (56%), spans (226,182,200) m = PASS, ground_z=6.3 recomputed as -p50(u) from the clipped cloud (transform_enu's p2 convention assumed datum~ground; here datum = mean GPS altitude 58.9 m so p2 would bury the corridor ~29 m). PENDING VISUAL VERIFICATION in game — remove from this manifest if it looks wrong.",
+  "sequences": [
+    "e3spmhqnqda4452rv8w8kt"
+  ]
 }

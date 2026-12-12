@@ -1,0 +1,47 @@
+{
+ "sequence": "e3spmhqnqda4452rv8w8kt",
+ "ply": "/gaussians/e3spmhqnqda4452rv8w8kt.ply",
+ "images": 47,
+ "similarity": {
+  "scale": 1.0,
+  "R": [
+   [
+    1.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    1.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "rec_center": [
+   0,
+   0,
+   0
+  ],
+  "enu_center": [
+   11217555.266543934,
+   4145714.866554918,
+   58.87102044511901
+  ],
+  "lon0": 127.02428753882,
+  "lat0": 37.504795413158,
+  "ground_z": 6.333700180053711
+ },
+ "credits": [
+  {
+   "creator": "velaia",
+   "license": "CC-BY 2.0",
+   "url": "https://www.mapillary.com/map/embed?sequence=e3spmhqnqda4452rv8w8kt"
+  }
+ ],
+ "ply_transformed": "splat_enu_clip80m.ply",
+ "note": "xyz pre-transformed ns->ENU meters (z=up); dataparser+similarity baked in; clip80m junk clip applied (dist-to-nearest-cam < 80 m); ground_z recomputed from clipped cloud"
+}

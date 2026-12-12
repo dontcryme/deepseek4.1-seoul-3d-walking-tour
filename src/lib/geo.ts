@@ -513,7 +513,10 @@ export function buildBuildingGeometry(buildings: Building[]): THREE.BufferGeomet
  */
 export function buildBuildingWindowsGeometry(buildings: Building[]): THREE.BufferGeometry | null {
   const quads: THREE.BufferGeometry[] = [];
-  const MAX_WINDOWS = 52000; // budget guard so the merged mesh stays light
+  const MAX_WINDOWS = 140000; // budget guard (raised 52k->140k 2026-12-09: 52k was BINDING —
+    // ~36% of buildings were skipped AND the budget cut tail buildings to ZERO windows,
+    // the "windowless flat slab" look in user screenshots. 140k ~ 560k verts in ONE merged
+    // static draw call, built once at load; GPU is free in-game (Strata unloaded).
   let total = 0;
   for (const b of buildings) {
     const poly = cleanPoly(b.poly);
@@ -527,8 +530,11 @@ export function buildBuildingWindowsGeometry(buildings: Building[]): THREE.Buffe
     cx0 /= poly.length; cz0 /= poly.length;
     const dist = Math.hypot(cx0, cz0);
     let detail = named ? 1.0 : (height > 22 ? 0.8 : 0.5);
-    detail *= Math.max(0.3, 1 - Math.max(0, dist - 120) / 480);
-    if (detail < 0.24) continue; // too far/small → fog handles it
+    // distance LOD floor raised 0.30->0.50 (2026-12-09): the median building sits ~634m
+    // from the world origin, so the old factor (->0.3 beyond 600m) starved the WHOLE city
+    // below the window threshold. 0.50 keeps mild far-LOD but no building is starved.
+    detail *= Math.max(0.5, 1 - Math.max(0, dist - 120) / 480);
+    if (detail < 0.15) continue; // safety guard (0.24->0.15: with floor 0.5 nothing skips)
     const t = (b.type || 'yes').toLowerCase();
     let w = 1.6, hgt = 1.8, gapX = 3.2, gapY = 3.4, color = '#5d7f92', offset = 0.45;
     if (t.includes('apartment') || t.includes('residential')) {
@@ -543,7 +549,7 @@ export function buildBuildingWindowsGeometry(buildings: Building[]): THREE.Buffe
     // density scaling: higher detail → tighter spacing / more rows
     const sc = 1 + (detail - 0.5) * 1.4; // 0.5→1.0 maps sc 1.0→1.7
     gapX /= sc; gapY /= sc;
-    const MAX_ROWS = Math.max(4, Math.round(14 * detail));
+    const MAX_ROWS = Math.max(5, Math.round(14 * detail)); // floor 4->5 (2026-12-09): every kept building gets >=5 window rows
     const margin = 0.9;
     const winCol = new THREE.Color();
     winCol.setRGB(parseInt(color.slice(1,3),16)/255, parseInt(color.slice(3,5),16)/255, parseInt(color.slice(5,7),16)/255, THREE.LinearSRGBColorSpace);
